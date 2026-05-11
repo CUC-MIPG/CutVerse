@@ -1,0 +1,56 @@
+version: 1.0
+runtime: python311  # 或你的版本
+
+# ... build 和 run 配置 ...
+build:
+  commands:
+    build:
+      # 先升級 pip，避免很多隱藏的相容性問題
+      - python3 -m pip install --upgrade pip setuptools wheel
+      # 安裝所有依賴（包含 gunicorn + uvicorn）
+      - python3 -m pip install --no-cache-dir -r requirements.txt
+      # （可選）強制再裝一次 uvicorn[standard]，確保不會漏裝
+      - python3 -m pip install --no-cache-dir "uvicorn[standard]"
+      # 下面這行是 debug 用，看 build 是否成功安裝了關鍵套件（上線後可刪除）
+      - python3 -m pip list | grep -i "gunicorn\|uvicorn\|fastapi"
+
+run:
+  command: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+  network:
+    port: 8080
+  env:
+    - name: BACKEND_HOST
+      value: "0.0.0.0"
+    - name: BACKEND_PORT
+      value: "8080"
+    - name: DEMO_PARSER_URL
+      value: "http://ec2-35-87-60-218.us-west-2.compute.amazonaws.com:18008/api/v1/orchestrator"
+    - name: AI_RUN_URL
+      value: "http://localhost:8001"
+    - name: LANGFUSE_BASE_URL
+      value: "https://us.cloud.langfuse.com"
+    - name: S3_IGNORE_PREFIXES
+      value: ".cua"
+    - name: CLOUDFRONT_DOMAIN
+      value: "https://ddvqfzcmwxmpj.cloudfront.net"
+  secrets:
+    - name: OPENAI_API_KEY
+      value-from: "arn:aws:secretsmanager:us-west-2:975050360861:secret:useit-studio-openai-key-rl4ZvN:OPENAI_API_KEY::"
+    - name: GEMINI_API_KEY
+      value-from: "arn:aws:secretsmanager:us-west-2:975050360861:secret:useit-studio-gemini-key-jvTOa4:GEMINI_API_KEY::"
+    - name: SUPABASE_PORJECT_URL
+      value-from: "arn:aws:secretsmanager:us-west-2:975050360861:secret:useit-studio-supabase-eNQIdA:SUPABASE_PORJECT_URL::"
+    - name: SUPABASE_SERVICE_ROLE_KEY
+      value-from: "arn:aws:secretsmanager:us-west-2:975050360861:secret:useit-studio-supabase-eNQIdA:SUPABASE_SERVICE_ROLE_KEY::"
+    - name: AWS_ACCESS_KEY_ID
+      value-from: "arn:aws:secretsmanager:us-west-2:975050360861:secret:useit-studio-aws-s3-9eyobb:AWS_ACCESS_KEY_ID::"
+    - name: AWS_SECRET_ACCESS_KEY
+      value-from: "arn:aws:secretsmanager:us-west-2:975050360861:secret:useit-studio-aws-s3-9eyobb:AWS_SECRET_ACCESS_KEY::"
+    - name: AWS_REGION
+      value-from: "arn:aws:secretsmanager:us-west-2:975050360861:secret:useit-studio-aws-s3-9eyobb:AWS_REGION::"
+    - name: S3_BUCKET_NAME
+      value-from: "arn:aws:secretsmanager:us-west-2:975050360861:secret:useit-studio-aws-s3-9eyobb:S3_BUCKET_NAME::"
+    - name: LANGFUSE_SECRET_KEY
+      value-from: "arn:aws:secretsmanager:us-west-2:975050360861:secret:useit-studio-langfuse-WsgJRV:LANGFUSE_SECRET_KEY::"
+    - name: LANGFUSE_PUBLIC_KEY
+      value-from: "arn:aws:secretsmanager:us-west-2:975050360861:secret:useit-studio-langfuse-WsgJRV:LANGFUSE_PUBLIC_KEY::"

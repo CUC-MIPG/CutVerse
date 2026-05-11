@@ -1,0 +1,153 @@
+/**
+ * Web 端 CSS 变量系统
+ * 
+ * 设计原则：
+ * 1. Mobile First - 默认值为移动端，通过媒体查询向上覆盖
+ * 2. 语义化命名 - --web-{category}-{property}
+ * 3. 与 Tailwind 断点一致 - sm(640) md(768) lg(1024) xl(1280)
+ * 
+ * 使用方式：
+ * - Tailwind: className="h-[var(--web-header-height)]"
+ * - CSS: height: var(--web-header-height);
+ * 
+ * 平台规范参考：
+ * - Apple HIG: 最小触摸目标 44pt
+ * - Material Design: 最小触摸目标 48dp
+ * - Web 桌面端可以更紧凑
+ */
+
+:root {
+  /* ============================================================
+     移动端默认值 (< 768px)
+     ============================================================ */
+  
+  /* --- 布局尺寸 --- */
+  --web-header-height: 48px;
+  --web-toolbar-height: 44px;
+  --web-sidebar-width: 0px;           /* 移动端无侧边栏 */
+  --web-content-padding: 16px;
+  --web-content-padding-sm: 12px;     /* 紧凑内边距 */
+  --web-content-max-width: 100%;
+  
+  /* --- 触摸交互 --- */
+  --web-touch-target: 44px;           /* 最小触摸区域 */
+  --web-button-height: 44px;
+  --web-button-height-sm: 36px;
+  --web-input-height: 48px;
+  --web-input-height-sm: 40px;
+  
+  /* --- 字体尺寸 --- */
+  --web-font-size-xs: 12px;
+  --web-font-size-sm: 14px;
+  --web-font-size-base: 16px;         /* 移动端基础字号 16px */
+  --web-font-size-lg: 17px;
+  --web-font-size-xl: 20px;
+  
+  /* --- 图标尺寸 --- */
+  --web-icon-xs: 14px;
+  --web-icon-sm: 16px;
+  --web-icon-md: 20px;
+  --web-icon-lg: 24px;
+  
+  /* --- 间距 --- */
+  --web-gap-xs: 4px;
+  --web-gap-sm: 8px;
+  --web-gap-md: 12px;
+  --web-gap-lg: 16px;
+  --web-gap-xl: 24px;
+  
+  /* --- 圆角 --- */
+  --web-radius-sm: 6px;
+  --web-radius-md: 8px;
+  --web-radius-lg: 12px;
+  --web-radius-xl: 16px;
+  
+  /* --- 消息气泡 --- */
+  --web-message-max-width: 90%;
+  --web-message-padding: 12px 14px;
+  --web-message-font-size: var(--web-font-size-base);
+}
+
+/* ============================================================
+   平板断点 (>= 768px, < 1024px)
+   ============================================================ */
+@media (min-width: 768px) {
+  :root {
+    /* 布局 */
+    --web-header-height: 44px;
+    --web-toolbar-height: 40px;
+    --web-content-padding: 20px;
+    --web-content-padding-sm: 16px;
+    
+    /* 交互 */
+    --web-touch-target: 40px;
+    --web-button-height: 40px;
+    --web-button-height-sm: 32px;
+    --web-input-height: 44px;
+    --web-input-height-sm: 36px;
+    
+    /* 字体 */
+    --web-font-size-base: 14px;
+    --web-font-size-lg: 16px;
+    
+    /* 图标 */
+    --web-icon-md: 18px;
+    
+    /* 消息 */
+    --web-message-max-width: 85%;
+  }
+}
+
+/* ============================================================
+   桌面断点 (>= 1024px)
+   ============================================================ */
+@media (min-width: 1024px) {
+  :root {
+    /* 布局 */
+    --web-header-height: 32px;
+    --web-toolbar-height: 32px;
+    --web-sidebar-width: 260px;
+    --web-content-padding: 24px;
+    --web-content-padding-sm: 16px;
+    --web-content-max-width: 900px;
+    
+    /* 交互 - 桌面端可以更紧凑 */
+    --web-touch-target: 28px;
+    --web-button-height: 32px;
+    --web-button-height-sm: 28px;
+    --web-input-height: 40px;
+    --web-input-height-sm: 32px;
+    
+    /* 字体 - 桌面端更紧凑 */
+    --web-font-size-xs: 11px;
+    --web-font-size-sm: 12px;
+    --web-font-size-base: 13px;
+    --web-font-size-lg: 14px;
+    --web-font-size-xl: 16px;
+    
+    /* 图标 */
+    --web-icon-xs: 12px;
+    --web-icon-sm: 14px;
+    --web-icon-md: 16px;
+    --web-icon-lg: 20px;
+    
+    /* 间距 */
+    --web-gap-md: 10px;
+    --web-gap-lg: 14px;
+    
+    /* 消息 */
+    --web-message-max-width: 75%;
+    --web-message-padding: 10px 12px;
+    --web-message-font-size: var(--web-font-size-base);
+  }
+}
+
+/* ============================================================
+   大屏断点 (>= 1280px)
+   ============================================================ */
+@media (min-width: 1280px) {
+  :root {
+    --web-content-max-width: 1000px;
+    --web-sidebar-width: 280px;
+  }
+}

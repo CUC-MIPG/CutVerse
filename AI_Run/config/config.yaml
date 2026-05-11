@@ -1,0 +1,95 @@
+# ==================== State Store Configuration ====================
+# 状态存储配置，支持弹性扩展
+# mode: "memory" (debug/开发模式) 或 "redis" (生产模式)
+# 也可以通过环境变量 STATE_STORE_MODE 覆盖
+state_store:
+  # 存储模式
+  # - memory: 内存存储，适合本地开发和调试，服务重启后状态丢失
+  # - redis: Redis 存储，适合生产环境，支持多实例共享状态
+  mode: "memory"  # 或通过 STATE_STORE_MODE 环境变量设置
+  
+  # Redis/Valkey 配置 (仅 mode=redis 时使用)
+  # 兼容: Redis, AWS ElastiCache for Redis, AWS ElastiCache for Valkey
+  # 环境变量覆盖: REDIS_HOST, REDIS_PORT, REDIS_PASSWORD, REDIS_DB, REDIS_SSL
+  redis:
+    host: "localhost"
+    port: 6379
+    password: ""  # 或通过 REDIS_PASSWORD 环境变量 (AWS Valkey AUTH token)
+    db: 0
+    # 连接池配置
+    max_connections: 50
+    socket_timeout: 5
+    socket_connect_timeout: 5
+    # Key 前缀，用于区分不同环境
+    key_prefix: "airun"
+    # TTL 配置
+    state_ttl_seconds: 86400      # 状态数据 TTL (24小时)
+    heartbeat_ttl_seconds: 300    # 心跳 TTL (5分钟)
+    lock_ttl_seconds: 30          # 分布式锁 TTL
+    # TLS/SSL 配置 (AWS Valkey 加密传输)
+    # 环境变量: REDIS_SSL=true, REDIS_SSL_CERT_REQS=required
+    ssl: false                    # 启用 TLS (AWS Valkey 需要设为 true)
+    ssl_cert_reqs: "required"     # SSL 证书验证: required, optional, none
+  
+  # 内存存储配置 (仅 mode=memory 时使用)
+  memory:
+    max_tasks: 1000               # 最大缓存任务数
+    default_ttl_seconds: 86400    # 默认 TTL (24小时)
+    cleanup_interval_seconds: 3600  # 清理间隔 (1小时)
+
+# agents config
+# llm_model: "gpt-4.1"  # "gpt-4.1-2025-04-14", "gpt-4o-2024-11-20", "gpt-4o"
+llm_model: "gpt-5.2"
+planner_model: "gpt-5.2"
+
+# V2 架构开关：使用新的 useit_step 替代 useit_loop_async_langchain
+# true: 使用新架构 (useit_step + Registry + Handler V2)
+# false: 使用旧架构 (useit_loop_async_langchain)
+use_v2_step: true
+planner_screen_max_side_length: 1024
+os_name: "Windows"
+
+# gui parser
+ocr_mode: "googleocr"
+
+# coins api config (admin user needed)
+coins_api_url: "http://localhost:8888"
+coins_api_email: "daniel.gao@useit.im"
+coins_api_password: "wudimiji1"
+# coins rate
+coins_api_rate_multiplier: 1.5
+# todo: add workflow authors
+coins_api_agent_creator_id: "17fc7587-3c48-433b-96c4-fa9d7292cc87"
+
+# MCP Servers 配置 (新版 - 直接连接 MCP Server)
+# 在 graph 节点的 data.mcp_server 中指定要使用的配置
+# 也可以在节点中直接内联配置
+mcp_servers:
+  # 文件系统 MCP Server (stdio)
+  filesystem:
+    transport: stdio
+    command: npx
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]
+  
+  # Brave Search MCP Server (stdio)
+  # brave-search:
+  #   transport: stdio
+  #   command: npx
+  #   args: ["-y", "@anthropic-ai/mcp-server-brave-search"]
+  #   env:
+  #     BRAVE_API_KEY: "${BRAVE_API_KEY}"
+  
+  # 远程 SSE MCP Server 示例
+  # remote-sse:
+  #   transport: sse
+  #   url: "http://localhost:3000/sse"
+  
+  # 远程 HTTP MCP Server 示例
+  # remote-http:
+  #   transport: http
+  #   url: "http://localhost:3000/mcp"
+
+# ==================== Supabase 配置 ====================
+# 生产环境请使用环境变量:
+#   SUPABASE_URL: Supabase 项目 URL
+#   SUPABASE_SERVICE_ROLE_KEY: Supabase service role key

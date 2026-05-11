@@ -1,0 +1,222 @@
+.venv
+.ruff_cache
+__pycache__
+.pytest_cache
+.cache
+.ipynb_checkpoints
+tmp/
+.DS_Store
+.env
+
+showui*/
+demo/
+*.jpg
+.cache/
+server_logs/
+logs/
+*.pyc
+api_keys.json
+api_keys*.json
+server_testing/
+test_logs/
+tests/output/
+*.png
+*.pdf
+
+draft/
+
+# Dependencies & Build
+**/node_modules/
+**/dist/
+**/build/
+**/.next/
+**/.build_env/
+**/resources/services/
+**/resources/bin/
+**/release/
+
+# Python
+**/__pycache__/
+**.pyc
+**/.ipynb_checkpoints/
+
+draft/*
+
+# Logs
+**/logs/
+**/.logs/
+**/.cua_logs/
+
+# Cache
+**/.cache/
+**/.pathway_cache/
+**/.pathway_cache_useit_logs/
+**/.caption_cache/
+**/.embedding_cache/
+**/.rag_cache/
+
+# IDE & Environment
+.vscode/
+**/.env
+
+# Data & Output
+**/data/
+**/output/
+**/test_output
+**/downloaded_files/
+
+# Binary & Compressed Files
+*.exe
+*.zip
+*.iso
+*.png
+*.json
+*.txt
+
+# Project Specific / Ignored Modules
+useit_agent/
+useit_data_collector/
+demo_parser/
+sam2/
+**/deprecated/
+**/.projects/
+
+# Temporary / Test Files
+**/test_space
+local_engine/controllers/excel/preliminary_engineering_calculations/conv_his*
+local_engine/controllers/excel/preliminary_engineering_calculations/test_space
+
+
+# Dependencies & Build
+**/node_modules/
+**/dist/
+**/build/
+**/.next/
+**/.build_env/
+**/resources/services/
+**/resources/bin/
+**/release/
+
+# Python
+**/__pycache__/
+**.pyc
+**/.ipynb_checkpoints/
+
+draft/*
+
+# Logs
+**/logs/
+**/.logs/
+**/.cua_logs/
+
+# Cache
+**/.cache/
+**/.pathway_cache/
+**/.pathway_cache_useit_logs/
+**/.caption_cache/
+**/.embedding_cache/
+**/.rag_cache/
+
+# IDE & Environment
+.vscode/
+**/.env
+
+# Data & Output
+**/data/
+**/output/
+**/test_output
+**/downloaded_files/
+
+# Binary & Compressed Files
+*.exe
+*.zip
+*.iso
+*.png
+*.json
+*.txt
+
+# Project Specific / Ignored Modules
+useit_agent/
+useit_data_collector/
+demo_parser/
+sam2/
+**/deprecated/
+**/.projects/
+
+# Temporary / Test Files
+**/test_space
+local_engine/controllers/excel/preliminary_engineering_calculations/conv_his*
+local_engine/controllers/excel/preliminary_engineering_calculations/test_space
+
+
+# =============================================================================
+# Local Engine .gitignore
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Python
+# -----------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+*.egg
+.eggs/
+*.manifest
+*.spec.bak
+
+# -----------------------------------------------------------------------------
+# 构建输出
+# -----------------------------------------------------------------------------
+dist/
+release/
+build_env/
+
+# 构建中间文件 (保留 build/ 目录结构，但忽略构建产物)
+*.dist/
+
+# Nuitka 相关
+nuitka-crash-report.xml
+*.pyi
+
+# -----------------------------------------------------------------------------
+# 测试输出
+# -----------------------------------------------------------------------------
+tests/output/
+
+# -----------------------------------------------------------------------------
+# 日志
+# -----------------------------------------------------------------------------
+logs/
+*.log
+
+# -----------------------------------------------------------------------------
+# 配置文件 (敏感信息)
+# -----------------------------------------------------------------------------
+config/api_keys.json
+
+# -----------------------------------------------------------------------------
+# IDE / 编辑器
+# -----------------------------------------------------------------------------
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# -----------------------------------------------------------------------------
+# 临时文件
+# -----------------------------------------------------------------------------
+*.tmp
+*.temp
+*.bak
+.cache/
+
+# -----------------------------------------------------------------------------
+# Jupyter Notebooks 检查点
+# -----------------------------------------------------------------------------
+.ipynb_checkpoints/
+

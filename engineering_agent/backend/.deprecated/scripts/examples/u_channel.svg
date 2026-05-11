@@ -1,0 +1,83 @@
+<svg width="800" height="450" viewBox="0 0 800 450" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .bg { fill: #000000; }
+    .structure-fill { fill: url(#concrete-fill); stroke: none; }
+    .structure-outline { fill: none; stroke: #00FFFF; stroke-width: 2; }
+    .dim-lines { fill: none; stroke: #00FF00; stroke-width: 1; }
+    .dim-tick { fill: none; stroke: #00FF00; stroke-width: 1.5; }
+    .centerline { fill: none; stroke: #00FF00; stroke-width: 1; stroke-dasharray: 10 4; }
+  </style>
+  
+  <defs>
+    <pattern id="concrete-fill" width="4" height="4" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.5" fill="#cccccc" />
+      <circle cx="3" cy="3" r="0.5" fill="#cccccc" />
+    </pattern>
+    
+    <symbol id="water-level" viewBox="0 0 20 10">
+      <path d="M 0 0 H 20 M 10 0 L 15 8 L 5 8 Z" class="dim-lines" />
+    </symbol>
+    
+    <symbol id="dim-tick" viewBox="0 0 10 10">
+      <path d="M 0 10 L 10 0" class="dim-tick" />
+    </symbol>
+  </defs>
+
+  <rect class="bg" width="800" height="450" />
+  
+  <path class="dim-lines" d="M 0 150 H 800" />
+
+  <path class="centerline" d="M 400 0 L 400 450" />
+  
+  <circle cx="400" cy="275" r="120" class="structure-outline" />
+  <circle cx="400" cy="275" r="90" class="structure-outline" />
+  
+  <path class="structure-fill" d="M 400 155 
+                                  A 120 120 0 0 1 400 395 
+                                  A 120 120 0 0 1 400 155
+                                  M 400 185
+                                  A 90 90 0 0 0 400 365
+                                  A 90 90 0 0 0 400 185 Z" />
+  
+  <path class="structure-outline" d="M 280 150 L 280 155" /> 
+  <path class="structure-outline" d="M 280 155 A 120 120 0 0 0 280 155" />
+  <path class="structure-outline" d="M 280 150 H 250 L 250 145 H 280" />
+  <path class="dim-lines" d="M 250 150 V 130 L 200 130" />
+  <path class="dim-lines" d="M 200 150 V 130 L 250 130" />
+  <path class="dim-lines" d="M 200 150 L 180 145" />
+
+  <path class="structure-outline" d="M 520 150 L 520 155" />
+  <path class="structure-outline" d="M 520 155 A 120 120 0 0 1 520 155" />
+  <path class="structure-outline" d="M 520 150 H 550 L 550 145 H 520" />
+  <path class="dim-lines" d="M 550 150 V 130 L 600 130" />
+  <path class="dim-lines" d="M 600 150 V 130 L 550 130" />
+  <path class="dim-lines" d="M 600 150 L 620 145" />
+
+  <path class="dim-lines" d="M 200 120 H 380" />
+  <path class="dim-lines" d="M 420 120 H 600" />
+  
+  <use href="#dim-tick" x="200" y="115" width="10" height="10" />
+  <use href="#dim-tick" x="280" y="115" width="10" height="10" />
+  <use href="#dim-tick" x="380" y="115" width="10" height="10" />
+  <use href="#dim-tick" x="420" y="115" width="10" height="10" />
+  <use href="#dim-tick" x="520" y="115" width="10" height="10" />
+  <use href="#dim-tick" x="600" y="115" width="10" height="10" />
+  
+  <path class="dim-lines" d="M 280 180 L 400 240 L 520 180" />
+  <path class="dim-lines" d="M 400 240 L 400 200" />
+  
+  <path class="dim-lines" d="M 150 150 L 150 250" />
+  <path class="dim-lines" d="M 100 200 H 150" />
+  <use href="#water-level" x="100" y="195" width="20" height="10" />
+  <path class="dim-lines" d="M 100 240 H 150" />
+  
+  <rect class="dim-lines" x="140" y="270" width="20" height="20" />
+  <path class="dim-lines" d="M 120 280 H 140" />
+  <path class="dim-lines" d="M 150 290 V 310 L 100 310" />
+  
+  <path class="dim-lines" d="M 650 200 L 700 220" />
+  <path class="dim-lines" d="M 680 150 L 680 200" />
+  <use href="#dim-tick" x="675" y="195" width="10" height="10" />
+  <use href="#dim-tick" x="675" y="145" width="10" height="10" />
+  
+</svg>

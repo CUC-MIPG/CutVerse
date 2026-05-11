@@ -1,0 +1,202 @@
+/**
+ * 移动端专用样式
+ * 
+ * 设计原则：
+ * 1. 统一底色，无分割线
+ * 2. 触摸优先，最小触摸区域 44px
+ * 3. 硬朗直角风格
+ * 4. 简洁输入框
+ */
+
+/* ============================================================
+   移动端布局基础
+   ============================================================ */
+
+@media (max-width: 767px) {
+  /* 安全区域适配 */
+  .mobile-layout {
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}
+
+/* ============================================================
+   移动端 Header 样式
+   ============================================================ */
+
+@media (max-width: 767px) {
+  /* 触摸按钮 */
+  .mobile-touch-btn {
+    min-width: 44px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-touch-btn:active {
+    background-color: rgba(0, 0, 0, 0.05);
+  }
+}
+
+/* ============================================================
+   移动端选择器样式（Header 中的 Agent/PC 选择器）
+   ============================================================ */
+
+@media (max-width: 767px) {
+  .mobile-selector {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    background: rgba(0, 0, 0, 0.04);
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 500;
+    color: rgba(0, 0, 0, 0.7);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-selector:active {
+    background: rgba(0, 0, 0, 0.08);
+  }
+}
+
+/* ============================================================
+   移动端输入框样式
+   
+   布局：[Agent图标] [输入框...] [发送按钮]
+   - 单行时水平排列
+   - 多行时输入框向上扩展，发送按钮固定在右下角
+   ============================================================ */
+
+@media (max-width: 767px) {
+  /* 输入框外层容器 */
+  .mobile-chat-input {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* 输入框 form - 改为水平布局 */
+  .mobile-chat-input form {
+    position: relative !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: flex-end !important;
+    gap: 8px !important;
+    background: rgba(0, 0, 0, 0.04) !important;
+    border: none !important;
+    border-radius: 4px !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+    padding: 8px 8px 8px 12px !important;
+  }
+
+  /* 聚焦时 */
+  .mobile-chat-input form:focus-within {
+    background: rgba(0, 0, 0, 0.06) !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06) !important;
+  }
+
+  /* 隐藏原有的输入区域容器的 padding */
+  .mobile-chat-input form > div:first-child {
+    flex: 1 !important;
+    min-width: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  /* 输入框文本区域 */
+  .mobile-chat-input textarea {
+    font-size: 16px !important;
+    padding: 6px 0 !important;
+    min-height: 24px !important;
+    max-height: 120px !important;
+    line-height: 1.4 !important;
+    background: transparent !important;
+    border: none !important;
+    outline: none !important;
+    resize: none !important;
+  }
+
+  /* 隐藏原有的底部工具栏 */
+  .mobile-chat-input form > div:last-child {
+    display: none !important;
+  }
+
+  /* 附件文件区域 */
+  .mobile-chat-input form > div:first-child > div:first-child {
+    margin-bottom: 4px;
+  }
+}
+
+/* ============================================================
+   移动端消息列表样式
+   ============================================================ */
+
+@media (max-width: 767px) {
+  /* 消息列表容器 */
+  .mobile-messages {
+    font-size: 16px !important;
+    line-height: 1.6 !important;
+  }
+
+  /* 所有文本内容增大字号 */
+  .mobile-messages p,
+  .mobile-messages span:not(.sr-only),
+  .mobile-messages div:not([class*="flex"]):not([class*="grid"]) {
+    font-size: 16px !important;
+  }
+
+  /* 消息气泡内的段落 */
+  .mobile-messages p {
+    line-height: 1.65 !important;
+    margin-bottom: 12px !important;
+  }
+
+  .mobile-messages p:last-child {
+    margin-bottom: 0 !important;
+  }
+
+  /* 代码块字号稍小 */
+  .mobile-messages code {
+    font-size: 14px !important;
+  }
+
+  /* 标题字号 */
+  .mobile-messages h1 {
+    font-size: 22px !important;
+  }
+
+  .mobile-messages h2 {
+    font-size: 20px !important;
+  }
+
+  .mobile-messages h3 {
+    font-size: 18px !important;
+  }
+}
+
+/* ============================================================
+   移动端通用触摸优化
+   ============================================================ */
+
+@media (max-width: 767px) {
+  /* 禁用 hover 效果 */
+  .mobile-layout * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 所有可点击元素的 active 状态 */
+  .mobile-layout button:active,
+  .mobile-layout a:active,
+  .mobile-layout [role="button"]:active {
+    opacity: 0.7;
+  }
+
+  /* 输入框触摸优化 */
+  .mobile-layout input,
+  .mobile-layout textarea {
+    touch-action: manipulation;
+  }
+}

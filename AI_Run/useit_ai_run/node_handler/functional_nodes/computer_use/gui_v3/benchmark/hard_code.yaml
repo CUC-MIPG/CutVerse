@@ -1,0 +1,121 @@
+# =============================================================================
+# Benchmark Hard-code 配置（自部署 vLLM）
+# =============================================================================
+# key 与前端 node 里 benchmark.model_name 保持一致。
+# 前端选择某个模型 → 代码用 model_name 在此查找对应配置。
+# active_model：node 未填 model_name 时的兜底默认模型。
+# model_id 必须与 curl {base_url}/models 返回的 id 字段完全一致。
+# =============================================================================
+
+active_model: uitars1.5
+
+
+models:
+
+  # ── UI-TARS-1.5-7B via vLLM @ 127.0.0.1:9000 ────────────────────────────
+  # node benchmark.model_name = "uitars1.5"
+  UITars1.5[benchmark]:
+  # uitars1.5:
+    agent_type: uitars15
+    model_id: UI-TARS-1.5-7B
+    max_tokens: 5000
+    temperature: 0.0
+    extra:
+      model_type: qwen25vl
+      use_thinking: false
+      top_p: 0.9
+      language: Chinese
+      max_image_history_length: 5
+      base_url: http://127.0.0.1:9000/v1
+      api_key: dummy
+
+  # ── Qwen3-VL-8B via vLLM @ 127.0.0.1:9000 ───────────────────────────────
+  # node benchmark.model_name = "qwen3vl-8b"（按需修改 key 与前端对齐）
+  Qwen3vl-32B[benchmark]:
+    agent_type: qwen3vl
+    model_id: Qwen3-VL-32B-Thinking
+    max_tokens: 5000
+    temperature: 0.0
+    extra:
+      api_backend: openai
+      coordinate_type: relative
+      top_p: 0.9
+      history_n: 4
+      enable_thinking: false
+      base_url: http://127.0.0.1:9000/v1
+      api_key: dummy
+
+  # ── EvoCUA-32B via vLLM @ 127.0.0.1:9000 ────────────────────────────────
+  # node benchmark.model_name = "Evocua-32B[benchmark]"
+  Evocua-32B[benchmark]:
+    agent_type: evocua
+    model_id: EvoCUA-32B
+    max_tokens: 5000
+    temperature: 0.0
+    extra:
+      prompt_style: S2
+      coordinate_type: relative
+      resize_factor: 32
+      max_history_turns: 4
+      top_p: 0.9
+      base_url: http://127.0.0.1:9000/v1
+      api_key: dummy
+
+  # ── Claude Opus 4.6 via Anthropic direct API ─────────────────────────────
+  # node benchmark.model_name = "claude-opus-4-6"
+  # Set ANTHROPIC_API_KEY env var before running
+  claude-4.6-opus-original:
+    agent_type: claude46opus
+    model_id: claude-opus-4-6
+    max_tokens: 5000
+    temperature: 0.0
+    extra:
+      provider: anthropic
+      no_thinking: false
+      use_isp: false
+      only_n_most_recent_images: 10
+
+  # ── Claude Opus 4.6 thinking via xi-ai proxy ─────────────────────────────
+  # node benchmark.model_name = "claude-opus-4-6-thinking"
+  # API: https://api.xi-ai.cn/v1  (Anthropic-compatible proxy)
+  claude-4.6-opus[benchmark]:
+    agent_type: claude46opus
+    model_id: claude-opus-4-6-thinking
+    max_tokens: 5000
+    temperature: 0.0
+    extra:
+      provider: anthropic
+      no_thinking: false
+      use_isp: false
+      only_n_most_recent_images: 10
+      api_key: sk-qsIWOY8jWlPjW8Qb9e138e2a33384f848a82Fa394eF8E4Fe
+      base_url: https://api.xi-ai.cn/v1
+
+  # ── Gemini 3 Flash via Google 官方 API ───────────────────────────────────
+  # node benchmark.model_name = "gpt-5.3-codex[benchmark]"
+  # 使用 Google 官方 OpenAI 兼容接口（https://generativelanguage.googleapis.com/v1beta/openai/）
+  # api_key 使用 GOOGLE_API_KEY（见 .env）
+  gpt-5.3-codex[benchmark]:
+    agent_type: gemini3flash
+    model_id: gemini-3-flash-preview
+    max_tokens: 8192
+    temperature: 0.0
+    extra:
+      history_n: 5
+      base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+      api_key: AIzaSyAaaNUcusPCALr2un9jnswm0XsRBKAgHIw
+
+  # # ── GPT-5.3-Codex → 实际调用 Gemini 3 Flash Preview ─────────────────────
+  # # node benchmark.model_name = "gpt-5.3-codex[benchmark]"
+  # # 前端选择 gpt-5.3-codex[benchmark] 时，实际使用 gemini3flash agent。
+  # # 注意：gemini-3-flash-preview-thinking 在 xi-ai.cn 不支持视觉输入，
+  # #      改用 gemini-3-flash-preview（支持图像 + system role）。
+  # gpt-5.3-codex[benchmark]:
+  #   agent_type: gemini3flash
+  #   model_id: gemini-3-flash-preview
+  #   max_tokens: 8192
+  #   temperature: 0.0
+  #   extra:
+  #     history_n: 5
+  #     base_url: https://api.xi-ai.cn/v1
+  #     api_key: sk-DGMjR7bGDN9hQWSKA8EaE9103f3340Ba903dCaF81dBbEc71

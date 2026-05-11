@@ -1,0 +1,8 @@
+--- config.json
++++ config.json
+@@ -1,4 +1,4 @@
+ {
+-    "timeout": 20,
++    "timeout": 30,
+     "debug": false
+ }
