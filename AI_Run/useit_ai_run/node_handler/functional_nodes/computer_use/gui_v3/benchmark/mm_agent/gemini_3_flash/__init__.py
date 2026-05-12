@@ -1,3 +1,7 @@
-from .gemini_3_flash_planner import Gemini3FlashBenchmarkPlanner
+"""
+Gemini 3 Flash agent — lazy-loaded. Import explicitly:
 
-__all__ = ["Gemini3FlashBenchmarkPlanner"]
+    from .gemini_3_flash_planner import Gemini3FlashBenchmarkPlanner
+"""
+
+__all__: list[str] = []

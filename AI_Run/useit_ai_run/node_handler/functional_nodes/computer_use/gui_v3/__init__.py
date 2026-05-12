@@ -32,7 +32,9 @@ from .models import (
 # below succeeds; BENCHMARK is the only path that actually runs.
 from .agent import GUIAgent, PlannerType
 
-from .utils.llm_client import VLMClient, LLMConfig
+# NOTE: utils.llm_client.VLMClient (which wraps langchain) is intentionally
+# NOT imported at package level. The benchmark mm_agents call vendor SDKs
+# directly. Import VLMClient explicitly if you need it.
 
 __all__ = [
     "GUIAgent",
@@ -54,6 +56,4 @@ __all__ = [
     "set_screen_resolution",
     "get_screen_resolution",
     "convert_action_coords_to_screen",
-    "VLMClient",
-    "LLMConfig",
 ]

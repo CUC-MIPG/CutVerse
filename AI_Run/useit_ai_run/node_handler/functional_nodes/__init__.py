@@ -1,21 +1,9 @@
-"""Functional node handlers (LLM, MCP, etc.).
+"""
+Functional node handlers — only the gui_v3 (benchmark) subtree is kept.
 
-Exports handlers for easy factory wiring.
-
-Note: MCP functionality has been deprecated. MCPNodeHandler is no longer exported.
+Other functional node handlers (browser_use, tool_use, human_in_the_loop, …)
+were removed in P1. Nothing is re-exported here; concrete planners should be
+imported from `.computer_use.gui_v3.benchmark.planner`.
 """
 
-# DEPRECATED: MCP functionality has been deprecated
-# from .mcp_node.mcp import MCPNodeHandler
-
-# from .llm_node.llm import LLMNodeHandler
-# from computer_use import ComputerUseNodeHandler
-from .human_in_the_loop.human_in_the_loop import HumanInTheLoopNodeHandler
-# from .web_search_node.web_search import WebSearchNodeHandler
-
-__all__ = [
-    # "MCPNodeHandler",  # DEPRECATED
-    # "LLMNodeHandler",
-    "HumanInTheLoopNodeHandler",
-    # "WebSearchNodeHandler",
-]
+__all__: list[str] = []

@@ -21,10 +21,9 @@ from __future__ import annotations
 
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
-from .mm_agent.uitars15.uitars15_planner import UITarsBenchmarkPlanner
-from .mm_agent.uitars15.uitars15 import UITarsAgent
-from .mm_agent.qwen3vl_agent.qwen3vl_planner import Qwen3VLBenchmarkPlanner
-from .mm_agent.qwen3vl_agent.qwen3vl_agent import Qwen3VLAgent
+# Per-mm_agent imports are done lazily inside the constructor below so that
+# missing optional SDKs (dashscope, anthropic, google-genai, …) do not break
+# the dispatcher itself. Each branch only imports what it needs.
 from .model_profiles import ModelProfile
 from ..models import UnifiedPlannerOutput
 
@@ -53,6 +52,9 @@ class BenchmarkPlanner:
         self.node_id = node_id
 
         if profile.agent_type == "uitars15":
+            from .mm_agent.uitars15.uitars15_planner import UITarsBenchmarkPlanner
+            from .mm_agent.uitars15.uitars15 import UITarsAgent
+
             extra = profile.extra or {}
 
             # base_url priority: explicit override > profile.extra > env var (UITarsAgent._inference fallback)
@@ -80,6 +82,9 @@ class BenchmarkPlanner:
             )
 
         elif profile.agent_type == "qwen3vl":
+            from .mm_agent.qwen3vl_agent.qwen3vl_planner import Qwen3VLBenchmarkPlanner
+            from .mm_agent.qwen3vl_agent.qwen3vl_agent import Qwen3VLAgent
+
             extra = profile.extra or {}
 
             # base_url priority: explicit override > profile.extra > env var (Qwen3VLAgent._call_llm_openai fallback)

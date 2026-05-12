@@ -1,28 +1,15 @@
 """
-Computer Use 节点处理器
+computer_use — Computer Use node handlers (benchmark-focused build).
 
-支持的 action_type:
-- gui: 通用 GUI 操作
-- autocad: AutoCAD 专用操作
-- excel: Excel 专用操作
-- word: Word 专用操作
+In P1 we removed the action_type_dispatcher and every non-gui_v3 controller
+(autocad / excel / word / ppt / office_agent / gui_v2). Only the gui_v3
+benchmark subtree remains; import it directly:
+
+    from useit_ai_run.node_handler.functional_nodes.computer_use.gui_v3 import (
+        GUIAgent, PlannerType, DeviceAction, ActionType,
+    )
+    from useit_ai_run.node_handler.functional_nodes.computer_use.gui_v3.benchmark.planner \
+        import BenchmarkPlanner
 """
 
-from .action_type_dispatcher import (
-    ActionType,
-    ActionTypeDispatcher,
-    get_action_type_from_node,
-    get_model_from_node,
-    get_dispatcher,
-    dispatch_by_action_type,
-)
-
-__all__ = [
-    "ActionType",
-    "ActionTypeDispatcher", 
-    "get_action_type_from_node",
-    "get_model_from_node",
-    "get_dispatcher",
-    "dispatch_by_action_type",
-]
-
+__all__: list[str] = []
