@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ConnectionTopBar } from './components/ConnectionTopBar';
 import { EmptyStatePanel } from './components/EmptyStatePanel';
 import { ShutdownModal } from './components/ShutdownModal';
@@ -10,7 +10,6 @@ import { useRemoteConnection } from './hooks/useRemoteConnection';
 import { useVmShutdown } from './hooks/useVmShutdown';
 import { useVmEnvironment } from './hooks/useVmEnvironment';
 import { useAgentStatus } from '../hooks/useAgentStatus';
-import { useProject } from '@/contexts/ProjectContext';
 import { DEFAULT_SCREEN_CONFIG, DEFAULT_VM_NAME } from './constants';
 import type { ConnectionType, ScreenConfig } from './types';
 
@@ -20,9 +19,22 @@ interface ScreenViewerProps {
   initialEnvId?: string;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  /**
+   * Optional path to the host folder to expose as `Z:\` inside the VM.
+   * In the old multi-project product this came from `useProject()`; for
+   * the benchmark build, the caller (BenchmarkRunner) supplies it
+   * explicitly — leave undefined to skip SMB mount.
+   */
+  projectsRootPath?: string;
 }
 
-export default function ScreenViewer({ initialVmName, initialEnvId, isFullscreen, onToggleFullscreen }: ScreenViewerProps) {
+export default function ScreenViewer({
+  initialVmName,
+  initialEnvId,
+  isFullscreen,
+  onToggleFullscreen,
+  projectsRootPath,
+}: ScreenViewerProps) {
   // 当前版本仅支持 Local VM；保留 connectionType 相关代码以便未来恢复 remote
   const [connectionType, setConnectionType] = useState<ConnectionType>('local');
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -30,14 +42,6 @@ export default function ScreenViewer({ initialVmName, initialEnvId, isFullscreen
     ...DEFAULT_SCREEN_CONFIG,
     vmName: initialVmName || DEFAULT_VM_NAME,
   }));
-
-  const { currentProject } = useProject();
-  const projectsRootPath = useMemo(() => {
-    if (!currentProject?.path) return undefined;
-    const parts = currentProject.path.replace(/\\/g, '/').replace(/\/+$/, '').split('/');
-    parts.pop();
-    return parts.join('\\');
-  }, [currentProject?.path]);
 
   // 当外部 Tab 切换传入不同 vmName 时，同步到本地 config
   useEffect(() => {

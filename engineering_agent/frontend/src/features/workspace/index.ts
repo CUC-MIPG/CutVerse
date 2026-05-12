@@ -1,8 +1,9 @@
-export { default as FileExplorer } from './file-explorer/FileExplorer';
-export { default as ScreenViewer } from './screen-viewer/ScreenViewer';
-export { default as ProgressBar } from './ProgressBar';
-export { default as ChatPanel } from './ChatPanel';
-export { default as ControlPanel } from './control-panel/ControlPanel';
-// Workflow is a standalone feature, but still used inside Workspace panels.
-export { WorkflowEditor, WorkflowOverview } from '@/features/workflow';
+/**
+ * workspace — VNC viewer & related VM hooks for the benchmark frontend.
+ *
+ * Previously this barrel re-exported File Explorer, Chat Panel, Workflow
+ * Editor, etc. Those modules were removed in P1/P4; only the ScreenViewer
+ * (VNC + VM auto-connect / install / shutdown) is kept.
+ */
 
+export { default as ScreenViewer } from './screen-viewer/ScreenViewer';
