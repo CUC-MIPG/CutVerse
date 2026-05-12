@@ -174,9 +174,14 @@ export function BenchmarkRunner() {
 
   return (
     <div className="flex flex-col md:flex-row h-screen w-screen bg-black/5">
-      {/* Left: VNC viewer */}
+      {/* Left: VNC viewer — when VM control is enabled, hand it the
+          chosen VM name so the auto-connect hook (useLocalVmAutoConnect)
+          kicks in without manual fiddling. */}
       <div className="flex-1 min-h-0 md:min-w-0 md:basis-2/3 border-r border-black/10 bg-black">
-        <ScreenViewer />
+        <ScreenViewer
+          initialVmName={vm.enabled ? vm.vmName : undefined}
+          key={vm.enabled ? vm.vmName : 'no-vm'}
+        />
       </div>
 
       {/* Right: control + trajectory */}

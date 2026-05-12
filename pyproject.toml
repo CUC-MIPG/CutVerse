@@ -96,6 +96,7 @@ dev = [
 [project.scripts]
 osworld-bench = "scripts.run_benchmark:main"
 osworld-bench-check = "scripts.check_env:main"
+osworld-bench-test-vm = "scripts.test_vm:main"
 
 # ---------------------------------------------------------------------------
 # Build / packaging

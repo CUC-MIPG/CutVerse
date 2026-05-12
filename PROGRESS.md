@@ -32,9 +32,10 @@ P6 ⏳  在真实 Windows + Hyper-V 主机上跑通 1 个 Claude / 1 个 UITars 
 | P3 | [#4](https://github.com/XiangwuGUO/cut_verse_codebase/pull/4) | `local_engine` 仅留 computer + system 路由 |
 | P4 | [#5](https://github.com/XiangwuGUO/cut_verse_codebase/pull/5) | frontend BenchmarkRunner + electron/main.ts 减半 |
 | P5 | [#6](https://github.com/XiangwuGUO/cut_verse_codebase/pull/6) | `agent.vm_manager` + CLI/API/UI 全链路接入 Hyper-V 快照 |
-| P6 准备 | (本分支) | `agent/config.py` 统一 env / `.env.example` / `scripts/check_env.py` / `docs/P6_QUICKSTART.md` |
+| P6 准备 (Batch 1) | (merged) | `agent/config.py` 统一 env / `.env.example` / `scripts/check_env.py` / `docs/P6_QUICKSTART.md` |
+| P6 准备 (Batch 2) | (本分支) | `scripts/test_vm.py`（全链路 VM 烟测） + AI-facing 文档 (`docs/ai/{ARCHITECTURE,CODE_MAP,VM_PIPELINE}.md`) + BenchmarkRunner 接通 VNC 自动连接 |
 
-P1～P5 已 fast-forward 合并到 `main`。P6 准备工作在本分支，验证完后同样 fast-forward。
+P1～P5 + P6 准备 Batch 1 已合并到 `main`。Batch 2 在本分支。
 
 ---
 
