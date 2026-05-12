@@ -10,7 +10,12 @@ import logging
 from .base import BaseLLMClient, LLMResponse, StreamChunk, UnifiedMessage
 from .message_builder import MessageBuilder
 from .token_counter import global_token_tracker
-from .request_token_tracker import get_current as get_current_tracker
+
+# Per-request token tracker removed in P1 (was tied to the deleted FastAPI app).
+# Provide a no-op stub so unified_client keeps working without a request context.
+def get_current_tracker():  # type: ignore[no-redef]
+    return None
+
 from .adapters import (
     OpenAIAdapter, GPTAdapter, OpenAIResponsesAdapter,
     ClaudeAdapter, AnthropicAdapter,

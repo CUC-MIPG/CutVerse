@@ -36,11 +36,27 @@ from .models import (
     ErrorEvent,
     UnifiedPlannerOutput,
 )
-from .core.planner import Planner
-from .core.actor import Actor
-from .core.intent_refiner import IntentRefiner, CompletionSummarizer
-from .core.autonomous_planner import AutonomousPlanner
-from .core.unified_planner import UnifiedPlanner, UnifiedAutonomousPlanner
+# NOTE (P1 / benchmark-only build):
+# core.{planner, actor, intent_refiner, autonomous_planner, unified_planner}
+# were removed in P1 — only the BENCHMARK planner path is actually used in
+# this repo. We keep the non-BENCHMARK code paths in this file (per user
+# request, not deleted aggressively yet) but make the imports optional so
+# the module loads without those legacy modules present.
+try:  # pragma: no cover - legacy non-benchmark paths
+    from .core.planner import Planner  # type: ignore[import-not-found]
+    from .core.actor import Actor  # type: ignore[import-not-found]
+    from .core.intent_refiner import IntentRefiner, CompletionSummarizer  # type: ignore[import-not-found]
+    from .core.autonomous_planner import AutonomousPlanner  # type: ignore[import-not-found]
+    from .core.unified_planner import UnifiedPlanner, UnifiedAutonomousPlanner  # type: ignore[import-not-found]
+except Exception:  # pragma: no cover - benchmark-only build
+    Planner = None  # type: ignore[assignment]
+    Actor = None  # type: ignore[assignment]
+    IntentRefiner = None  # type: ignore[assignment]
+    CompletionSummarizer = None  # type: ignore[assignment]
+    AutonomousPlanner = None  # type: ignore[assignment]
+    UnifiedPlanner = None  # type: ignore[assignment]
+    UnifiedAutonomousPlanner = None  # type: ignore[assignment]
+
 from useit_ai_run.utils.logger_utils import LoggerUtils
 
 
