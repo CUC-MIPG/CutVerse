@@ -68,49 +68,63 @@ if _AI_RUN.is_dir() and str(_AI_RUN) not in sys.path:
     sys.path.insert(0, str(_AI_RUN))
 
 
-from agent import BenchmarkAgent, VMSpec  # noqa: E402
+from agent import BenchmarkAgent, Settings, VMSpec  # noqa: E402
 
 
-def _parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--model", required=True, help="Benchmark model name (see /models)")
-    p.add_argument("--api-key", default=os.getenv("BENCH_API_KEY"))
-    p.add_argument("--base-url", default=os.getenv("BENCH_BASE_URL"))
+def _parse_args(settings: Settings) -> argparse.Namespace:
+    """Build the CLI parser, using `Settings` for defaults.
+
+    Concretely: when the user has set e.g. `BENCH_MODEL` in `.env`, they
+    can call `python scripts/run_benchmark.py --task "..."` without
+    needing `--model` on the command line.
+    """
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument(
+        "--model",
+        default=settings.model,
+        required=settings.model is None,
+        help="Benchmark model name (see /models). Falls back to BENCH_MODEL.",
+    )
+    p.add_argument("--api-key", default=settings.api_key)
+    p.add_argument("--base-url", default=settings.base_url)
     p.add_argument(
         "--computer-url",
-        default=os.getenv("LOCAL_ENGINE_URL", "http://localhost:8324"),
+        default=settings.computer_url,
         help="Local Engine URL inside the Windows VM. Ignored when --vm-name is set "
-             "(default: http://localhost:8324)",
+        f"(default: {settings.computer_url})",
     )
-    p.add_argument("--max-steps", type=int, default=30)
+    p.add_argument("--max-steps", type=int, default=settings.max_steps)
     p.add_argument("--os-name", default="Windows")
 
     # VM control (Hyper-V; Windows hosts only)
     p.add_argument(
         "--vm-name",
-        default=os.getenv("BENCH_VM_NAME"),
+        default=settings.vm_name,
         help="Hyper-V VM name. When set, the runner will revert / start the "
-             "VM and auto-discover its Local Engine URL before each task.",
+        "VM and auto-discover its Local Engine URL before each task.",
     )
     p.add_argument(
         "--vm-snapshot",
-        default=os.getenv("BENCH_VM_SNAPSHOT"),
+        default=settings.vm_snapshot,
         help="Hyper-V snapshot/checkpoint name to revert to before each task.",
     )
-    p.add_argument("--vm-engine-port", type=int, default=8324)
+    p.add_argument("--vm-engine-port", type=int, default=settings.vm_engine_port)
     p.add_argument(
         "--vm-wait-seconds",
         type=int,
-        default=90,
+        default=settings.vm_wait_seconds,
         help="Max seconds to wait for the in-VM Local Engine /health to respond.",
     )
     p.add_argument(
         "--vm-no-autostart",
         action="store_true",
+        default=not settings.vm_auto_start,
         help="Fail (instead of starting the VM) if the VM is not already running.",
     )
 
-    src = p.add_mutually_exclusive_group(required=True)
+    src = p.add_mutually_exclusive_group()  # required-ness validated after parse
     src.add_argument("--task", help="Inline task instruction (single run)")
     src.add_argument(
         "--suite",
@@ -118,10 +132,11 @@ def _parse_args() -> argparse.Namespace:
         help="Directory containing one *.yaml/*.json task file per case",
     )
 
+    default_output = settings.runs_dir / _dt.datetime.now().strftime("%Y%m%dT%H%M%S")
     p.add_argument(
         "--output",
         type=Path,
-        default=Path("runs") / _dt.datetime.now().strftime("%Y%m%dT%H%M%S"),
+        default=default_output,
         help="Where to write per-task trajectories and a summary JSON",
     )
     p.add_argument("--log-dir", type=Path, default=None)
@@ -130,6 +145,11 @@ def _parse_args() -> argparse.Namespace:
         default="stub",
         choices=("stub", "vlm"),
         help="Which evaluator to use; 'vlm' is a placeholder until the user wires it in",
+    )
+    p.add_argument(
+        "--show-env",
+        action="store_true",
+        help="Print the resolved Settings (redacted) and exit. Useful for debugging.",
     )
     return p.parse_args()
 
@@ -304,7 +324,25 @@ async def _main_async(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    args = _parse_args()
+    settings = Settings.from_env()
+    args = _parse_args(settings)
+
+    if args.show_env:
+        import json as _json
+
+        print("Resolved settings (api keys redacted):")
+        print(_json.dumps(settings.describe(), default=str, indent=2, ensure_ascii=False))
+        if settings.loaded_env_files:
+            print(f"\nLoaded from: {[str(p) for p in settings.loaded_env_files]}")
+        return 0
+
+    if not args.task and not args.suite:
+        print(
+            "error: one of --task / --suite is required (or use --show-env to inspect config).",
+            file=sys.stderr,
+        )
+        return 2
+
     try:
         return asyncio.run(_main_async(args))
     except KeyboardInterrupt:

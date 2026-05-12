@@ -23,6 +23,13 @@ _AI_RUN_DIR = _Path(__file__).resolve().parent.parent / "AI_Run"
 if _AI_RUN_DIR.is_dir() and str(_AI_RUN_DIR) not in _sys.path:
     _sys.path.insert(0, str(_AI_RUN_DIR))
 
+# Auto-load `.env` at the repo root so `import agent` is enough to pick
+# up keys. Safe to call eagerly — it never overrides already-set env vars
+# and degrades to a no-op when python-dotenv is not installed.
+from .config import load_env_files as _load_env_files, get_settings, Settings  # noqa: E402
+
+_load_env_files()
+
 from .api import BenchmarkAgent, run_task  # noqa: E402
 from .loop import Trajectory, StepRecord, benchmark_loop  # noqa: E402
 from .local_engine_client import LocalEngineClient  # noqa: E402
@@ -50,6 +57,8 @@ __all__ = [
     "VMManagerError",
     "VMManagerUnsupportedHostError",
     "prepare_vm",
+    "Settings",
+    "get_settings",
 ]
 
 __version__ = "0.1.0"

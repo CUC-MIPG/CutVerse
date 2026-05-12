@@ -7,6 +7,8 @@ __pycache__
 tmp/
 .DS_Store
 .env
+.env.local
+runs/
 
 showui*/
 demo/

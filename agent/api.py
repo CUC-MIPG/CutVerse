@@ -91,9 +91,19 @@ class BenchmarkAgent:
         )
 
         profile = get_profile(self.model)
+
+        # If the caller did not supply an api_key, fall back to the
+        # vendor-specific key from Settings / .env. Makes "set ANTHROPIC_API_KEY
+        # and forget" work without callers wiring it through every time.
+        api_key = self.api_key
+        if not api_key:
+            from .config import get_settings
+
+            api_key = get_settings().resolved_api_key_for(profile.prompt_family)
+
         api_keys = (
-            {self._guess_key_env_name(profile.prompt_family): self.api_key}
-            if self.api_key
+            {self._guess_key_env_name(profile.prompt_family): api_key}
+            if api_key
             else None
         )
         return BenchmarkPlanner(
@@ -105,7 +115,7 @@ class BenchmarkAgent:
             node_id="benchmark",
             local_benchmark_dir=self.local_benchmark_dir,
             base_url=self.base_url,
-            api_key=self.api_key,
+            api_key=api_key,
         )
 
     def _ensure_planner(self):

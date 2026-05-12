@@ -7,9 +7,14 @@
 > evaluation.
 
 This repository is a **focused fork** of an older multi-product codebase.
-See [`osworld_benchmark_精简方案.md`](./osworld_benchmark_精简方案.md) for
-the full 删减方案 (Chinese plan document) and [`PROGRESS.md`](./PROGRESS.md)
-for the per-phase change log.
+
+| Doc | When to read it |
+|---|---|
+| [`docs/P6_QUICKSTART.md`](./docs/P6_QUICKSTART.md) | **First-time setup** on a Windows host — install, VM prep, smoke test, troubleshooting |
+| [`PROGRESS.md`](./PROGRESS.md) | Per-phase change log (P1→P6) |
+| [`tasks/README.md`](./tasks/README.md) | Task YAML / JSON schema for `--suite` runs |
+| [`.env.example`](./.env.example) | Every supported environment variable in one place |
+| [`osworld_benchmark_精简方案.md`](./osworld_benchmark_精简方案.md) | Original Chinese refactor plan (historical) |
 
 ## Top-level layout
 
@@ -61,6 +66,26 @@ for the per-phase change log.
 │   └─ controllers/computer_use/win_executor/                           │
 │      └─ pynput / win32api / mss for mouse / keyboard / screenshot     │
 └───────────────────────────────────────────────────────────────────────┘
+```
+
+## Configuration
+
+All settings live in `.env` at the repo root — copy
+[`.env.example`](./.env.example) and edit. The values are loaded
+automatically by every entry (`import agent`, CLI, FastAPI). CLI flags
+override the env.
+
+```bash
+cp .env.example .env
+# Edit ANTHROPIC_API_KEY (or whichever vendor), BENCH_VM_NAME, BENCH_VM_SNAPSHOT
+```
+
+Quick env diagnostics:
+
+```bash
+uv run osworld-bench --show-env          # print resolved Settings (redacted)
+uv run osworld-bench-check               # preflight: deps + .env + Hyper-V + VM + snapshot
+uv run osworld-bench-check --probe-health   # also boot the VM and probe /health
 ```
 
 ## Quick start (Python API)

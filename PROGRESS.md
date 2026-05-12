@@ -1,6 +1,6 @@
 # OSWorld-Win Benchmark 精简改造 — 阶段性进度
 
-> 截至：2026-05-12（P5 已完成；P6 待启动）
+> 截至：2026-05-12（P5 已完成；P6 准备工作就绪，详见 [`docs/P6_QUICKSTART.md`](./docs/P6_QUICKSTART.md)）
 > 起始计划：[`osworld_benchmark_精简方案.md`](./osworld_benchmark_精简方案.md)
 
 ---
@@ -32,8 +32,9 @@ P6 ⏳  在真实 Windows + Hyper-V 主机上跑通 1 个 Claude / 1 个 UITars 
 | P3 | [#4](https://github.com/XiangwuGUO/cut_verse_codebase/pull/4) | `local_engine` 仅留 computer + system 路由 |
 | P4 | [#5](https://github.com/XiangwuGUO/cut_verse_codebase/pull/5) | frontend BenchmarkRunner + electron/main.ts 减半 |
 | P5 | [#6](https://github.com/XiangwuGUO/cut_verse_codebase/pull/6) | `agent.vm_manager` + CLI/API/UI 全链路接入 Hyper-V 快照 |
+| P6 准备 | (本分支) | `agent/config.py` 统一 env / `.env.example` / `scripts/check_env.py` / `docs/P6_QUICKSTART.md` |
 
-P1～P4 已 fast-forward 合并到 `main`。P5 (PR #6) 待 review + 同样 fast-forward 合入。
+P1～P5 已 fast-forward 合并到 `main`。P6 准备工作在本分支，验证完后同样 fast-forward。
 
 ---
 
@@ -401,6 +402,15 @@ P6 就是要补齐这些。
 P5（Hyper-V 快照集成）已完成，详见上文 §2。剩余的工作就是真实环境验证。
 
 ### P6 — 端到端验证
+
+> 详细的"从 `git clone` 到第一个任务跑通"步骤已经写到
+> [`docs/P6_QUICKSTART.md`](./docs/P6_QUICKSTART.md)；下方仅做摘要。
+>
+> 同时已经做的 env 简化（**P6 准备工作**）：
+> - 新增 `agent/config.py`（`Settings.from_env()` 单一来源）+ `.env.example`
+> - CLI / FastAPI / `BenchmarkAgent` 全部走 Settings；vendor key 自动按 `prompt_family` 匹配
+> - 新增 `scripts/check_env.py`（暴露为 `osworld-bench-check`）做预检
+> - `osworld-bench --show-env` 一行查看解析后的配置（密钥已 redact）
 
 **前置条件（用户侧）**：
 
