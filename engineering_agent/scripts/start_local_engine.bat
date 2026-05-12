@@ -1,10 +1,14 @@
 @echo off
-title Local Engine (Port 8000)
+title Local Engine (Port 8324)
 echo ==========================================
 echo      Starting Local Engine
 echo ==========================================
 echo.
-echo This simulates the local client background process.
+echo OSWorld-Win benchmark build:
+echo - Runs the Computer Use controller (mouse / keyboard / screen).
+echo - Other controllers (Excel / Word / PPT / AutoCAD / Browser) were
+echo   removed in P1 -- this server now only exposes /api/v1/computer/*.
+echo.
 echo Listening on: http://localhost:8324
 echo.
 
@@ -13,9 +17,6 @@ for /f "tokens=5" %%a in ('netstat -aon ^| find ":8324" ^| find "LISTENING"') do
 echo.
 
 cd local_engine
-:: Ensure dependencies are installed (optional check)
-:: pip install -r requirements.txt
-
 python main.py
 pause
 
