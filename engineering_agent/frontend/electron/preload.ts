@@ -145,8 +145,6 @@ contextBridge.exposeInMainWorld('electron', {
   },
 });
 
-declare global {
-  interface Window {
-    electron: any;
-  }
-}
+// The renderer-visible typing for `Window.electron` is the single source of
+// truth in `frontend/types/electron.d.ts`. We deliberately do NOT redeclare
+// it here to avoid declaration-merge collisions.

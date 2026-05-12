@@ -62,44 +62,11 @@ export interface VmInstallConfig {
   diskSizeGB?: number;
 }
 
-declare global {
-  interface Window {
-    electron?: {
-      // App config
-      getAppConfig?: (key?: string) => Promise<any>;
-      setAppConfig?: (newConfig: any) => Promise<boolean>;
-      // 环境检查
-      checkHyperVEnabled?: () => Promise<boolean>;
-      checkVmExists?: (vmNamePattern: string) => Promise<VmExistsResult>;
-      // VM 管理
-      getVmStatus?: (vmName: string) => Promise<string>;
-      startVm?: (vmName: string) => Promise<void>;
-      getVmIp?: (vmName: string) => Promise<string>;
-      stopVm?: (vmName: string) => Promise<void>;
-      deleteVm?: (vmName: string) => Promise<void>;
-      vmSelectExportDir?: () => Promise<{ path: string | null; canceled: boolean }>;
-      vmExportToFolder?: (config: { vmName: string; exportDir: string }) => Promise<{ success: boolean; error?: string; vmName?: string; exportPath?: string }>;
-      ensureVmVnc?: (args: { vmName: string; username?: string; password?: string }) => Promise<EnsureVmVncResult>;
-      fixHyperVPermission?: () => Promise<void>;
-      getVmSpecs?: (vmName: string) => Promise<VmSpecs>;
-      setVmSpecs?: (config: { vmName: string; cpuCores: number; memoryGB: number; isDynamicMemory: boolean }) => Promise<void>;
-      listVmSnapshots?: (vmName: string) => Promise<VmSnapshotRecord[]>;
-      createVmSnapshot?: (args: { vmName: string; snapshotName: string; saveState: boolean }) => Promise<void>;
-      restoreVmSnapshot?: (args: { vmName: string; snapshotId: string }) => Promise<void>;
-      // VM 安装
-      vmCheckEnvironment?: (installDir?: string) => Promise<EnvironmentCheckResult>;
-      vmEnableHyperV?: () => Promise<{ success: boolean; needsReboot: boolean }>;
-      vmSelectIso?: () => Promise<{ path: string | null; canceled: boolean }>;
-      vmSelectInstallDir?: () => Promise<{ path: string | null; canceled: boolean }>;
-      vmSelectRestoreDir?: () => Promise<{ path: string | null; canceled: boolean }>;
-      vmValidateIso?: (isoPath: string) => Promise<{ valid: boolean; error?: string }>;
-      vmInstall?: (config: VmInstallConfig) => Promise<{ success: boolean; error?: string }>;
-      vmRestoreFromFolder?: (config: { vmName?: string; folderPath: string }) => Promise<{ success: boolean; error?: string; vmName?: string; checkpointCount?: number; restoreMode?: string }>;
-      vmInstallCancel?: () => Promise<void>;
-      onVmInstallProgress?: (callback: (progress: VmInstallProgress) => void) => () => void;
-    };
-  }
-}
+// NOTE: The global `Window['electron']` surface lives in
+// `frontend/types/electron.d.ts` (single source of truth). This file used
+// to redeclare a duplicate, narrower shape which silently won the
+// declaration-merge race; removed in P4 so vm-share / service-deploy / etc.
+// methods are typed correctly here.
 
 const ensureElectron = () => {
   if (!window.electron) {

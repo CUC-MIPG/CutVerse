@@ -1538,10 +1538,10 @@ try {
 
   // ==================== 文件系统 API ====================
   
-  // 存储文件监听器
-  const fileWatchers = new Map<string, fs.FSWatcher>();
-  
-  // 获取项目根目录（带 projectId 参数）
+  // Computer pool singleton — read-only API exposed to the renderer.
+  // (Session-binding / queueing IPC was removed in P4.)
+  const computerPoolManager = getComputerPoolManager();
+
   ipcMain.removeAllListeners('computer-pool-get');
   ipcMain.handle('computer-pool-get', async () => {
     try {
@@ -1635,6 +1635,58 @@ try {
     }
   });
 
-  // ==================== 文件系统操作 API ====================
 
-  // 从系统剪贴板读取文件路径（支持 Windows File Explorer 的复制/剪切）
+
+}
+// ^^^ closes function createWindow() — IPC handlers above are registered
+// inside createWindow() because the original code put them there.
+
+// ==================== 启动主窗口 + 应用生命周期 ====================
+
+app.whenReady().then(() => {
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+// 单实例锁（Windows / Linux）— 简化版，没有 OAuth 协议处理
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+  process.exit(0);
+}
+app.on('second-instance', () => {
+  const windows = BrowserWindow.getAllWindows();
+  if (windows.length > 0) {
+    if (windows[0].isMinimized()) windows[0].restore();
+    windows[0].focus();
+  }
+});
+
+// 确保退出前停掉本地服务
+let __stoppingServices = false;
+app.on('before-quit', (e) => {
+  if (__stoppingServices) return;
+  __stoppingServices = true;
+  e.preventDefault();
+  Promise.allSettled([stopLocalEngine()])
+    .then((results) => {
+      const rejected = results.filter(
+        (r): r is PromiseRejectedResult => r.status === 'rejected',
+      );
+      for (const r of rejected) {
+        console.warn('[Services] stop failed:', r.reason);
+      }
+    })
+    .finally(() => app.quit());
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});

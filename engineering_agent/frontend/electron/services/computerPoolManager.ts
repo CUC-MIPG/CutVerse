@@ -20,7 +20,55 @@ import type {
 } from '../../src/types/computer';
 import { THIS_PC_CONFIG, DEFAULT_PORTS } from '../../src/types/computer';
 import { parseComputersConfig, serializeComputersConfig, generateExampleConfig } from './computerConfigParser';
-import { ComputerStateManager } from './computerStateManager';
+
+// `computerStateManager.ts` was removed in P1 (session binding / queue
+// scheduling was tied to the multi-chat product). The pool only needs a
+// trivial "last-used computer" memory; inline that here. All the other
+// state-bookkeeping methods are kept as no-ops so the existing
+// ComputerPoolManager surface compiles without further surgery.
+class ComputerStateManager {
+  private lastUsed: string = '';
+  constructor(_configDir: string) {}
+  getState(): ComputerPoolState {
+    return {
+      lastUsedComputer: this.lastUsed,
+      sessions: {},
+      queue: {},
+    } as unknown as ComputerPoolState;
+  }
+  isComputerOccupied(_name: string): boolean {
+    return false;
+  }
+  getSessionBinding(_chatId: string): SessionBinding | null {
+    return null;
+  }
+  getLastUsedComputer(): string {
+    return this.lastUsed;
+  }
+  setLastUsedComputer(name: string): void {
+    this.lastUsed = name;
+  }
+  // session-binding API — no-ops in the benchmark build
+  bindSession(_chatId: string, _computerName: string): void {}
+  unbindSession(_chatId: string): void {}
+  getSessionComputer(_chatId: string): string | null {
+    return null;
+  }
+  getOccupyingSession(_computerName: string): string | null {
+    return null;
+  }
+  // queue API — no-ops
+  addToQueue(_chatId: string, _computerName: string): number {
+    return -1;
+  }
+  removeFromQueue(_chatId: string): void {}
+  getQueuePosition(_chatId: string, _computerName: string): number {
+    return -1;
+  }
+  getComputerQueue(_computerName: string): string[] {
+    return [];
+  }
+}
 
 const execAsync = promisify(exec);
 
