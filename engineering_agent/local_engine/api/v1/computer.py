@@ -27,7 +27,11 @@ import logging
 
 from controllers.computer_use.controller import ComputerUseController
 from controllers.computer_use.handlers import ScreenHandler
-from .project import format_tree_as_text
+
+# Project-files helper was removed in P1 (no project management in the
+# benchmark build). `include_project_files` is therefore a no-op now; we
+# keep the request fields so older callers don't get schema-validation
+# failures.
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -240,19 +244,17 @@ async def screenshot(request: ScreenshotRequest = None) -> Dict[str, Any]:
             first_result = result["results"][0]
             if first_result.get("ok"):
                 response_data = first_result.get("result", {})
-                
-                # 如果需要项目文件列表（使用紧凑 text 格式）
-                if request.include_project_files and request.project_path:
-                    try:
-                        project_tree = format_tree_as_text(
-                            project_path=request.project_path,
-                            max_depth=request.project_max_depth,
-                        )
-                        response_data["project_files"] = project_tree
-                    except Exception as e:
-                        logger.warning(f"[Computer API] Failed to get project files: {e}")
-                        response_data["project_files"] = f"Error: {str(e)}"
-                
+
+                # `include_project_files` is accepted for backward compatibility
+                # but is a no-op in the benchmark build (the project module was
+                # removed in P1). Warn so users updating from old clients are
+                # not silently confused.
+                if request.include_project_files:
+                    logger.info(
+                        "[Computer API] include_project_files is a no-op in the "
+                        "benchmark build (project module removed in P1)."
+                    )
+
                 return {"success": True, "data": response_data}
             else:
                 return {"success": False, "error": first_result.get("error", "Unknown error")}

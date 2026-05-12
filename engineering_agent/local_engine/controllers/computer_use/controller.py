@@ -545,112 +545,20 @@ class ComputerUseController:
             }
 
         if action_type == "code":
-            # 注意：这类动作不依赖 computer server，直接在 Local Engine 内路由到对应 Controller 执行。
-            if not isinstance(action, dict):
-                raise ValueError("Invalid code action payload (expected dict)")
-
-            # 兼容多种上游形态：
-            # A) {"type":"code","metadata":{...}}  （AI_Run cua_update.content）
-            # B) {"type":"code","content":{"type":"code","metadata":{...}}} （某些层会包一层 content）
-            # C) {"type":"code","value":"..."} （部分 agent 会把代码放到 value/text 字段）
-            content = action.get("content")
-            if isinstance(content, dict) and isinstance(content.get("metadata"), dict):
-                metadata = content.get("metadata") or {}
-            else:
-                metadata = action.get("metadata") or {}
-
-            if not isinstance(metadata, dict):
-                metadata = {}
-
-            tool_name = str(
-                metadata.get("tool_name")
-                or (content.get("tool_name") if isinstance(content, dict) else None)
-                or action.get("tool_name")
-                or ""
-            ).strip().lower()
-            config = metadata.get("config") or {}
-            execution = metadata.get("execution") or {}
-            if not isinstance(config, dict):
-                config = {}
-            if not isinstance(execution, dict):
-                execution = {}
-
-            # code 兼容：execution.code / execution.generated_code / action.value / action.text / action.code
-            code = (
-                execution.get("code")
-                or execution.get("generated_code")
-                or (content.get("value") if isinstance(content, dict) else None)
-                or (content.get("text") if isinstance(content, dict) else None)
-                or action.get("value")
-                or action.get("text")
-                or action.get("code")
-            )
-            if not isinstance(code, str) or not code.strip():
-                # 不要直接 raise，避免整个 action pipeline 因为“空 code 占位”而失败
-                return {
-                    "type": action_type,
-                    "status": "skipped",
-                    "reason": "missing_or_empty_code",
-                    "tool_name": tool_name or None,
-                }
-
-            timeout = execution.get("timeout", 120)
-            try:
-                timeout_int = int(timeout)
-            except Exception:
-                timeout_int = 120
-
-            # 默认行为：如果上游没提供文件路径，就使用 ACTIVE_WORKBOOK
-            file_path = (
-                config.get("file_path")
-                or metadata.get("file_path")
-                or action.get("file_path")
-                or "ACTIVE_WORKBOOK"
-            )
-
-            # 兼容 sheet_name / specific_sheet 两种字段
-            sheet_name = (
-                config.get("sheet_name")
-                or config.get("specific_sheet")
-                or metadata.get("sheet_name")
-                or metadata.get("specific_sheet")
-                or "Sheet1"
-            )
-
-            language = config.get("language") or metadata.get("language") or "PowerShell"
-
-            # 目前只支持 excel（最小实现，先跑通）
-            if tool_name in ("", "unknown", "none"):
-                # 上游未携带 tool_name 时，默认按 excel 处理（与当前 Excel CUA 集成期保持一致）
-                tool_name = "excel"
-            if tool_name not in ("excel",):
-                return {
-                    "type": action_type,
-                    "status": "skipped",
-                    "reason": f"unsupported_tool_name:{tool_name}",
-                    "tool_name": tool_name,
-                }
-
-            # 使用共享映射路由到 ExcelController.execute_code
-            from core.router import route_and_execute_cua_request
-
-            result = await route_and_execute_cua_request(
-                request_type="excel_execute_code",
-                params={
-                    "code": code,
-                    "file_path": file_path,
-                    "specific_sheet": sheet_name,
-                    "language": language,
-                    "timeout": timeout_int,
-                },
-            )
-
+            # OSWorld-Win benchmark build: the legacy "code" action used to
+            # route into the Excel controller for PowerShell/Python automation.
+            # Excel + the cua-request router were removed in P1, so this is
+            # now a no-op that returns a structured "unsupported" result.
+            tool_name = ""
+            if isinstance(action, dict):
+                tool_name = str(
+                    (action.get("metadata") or {}).get("tool_name") or action.get("tool_name") or ""
+                ).strip().lower()
             return {
                 "type": action_type,
-                "tool_name": tool_name,
-                "success": bool(result.get("success")),
-                "output": (result.get("data") or {}).get("output") if isinstance(result.get("data"), dict) else result.get("data"),
-                "error": result.get("error"),
+                "status": "skipped",
+                "reason": "code_action_unsupported_in_benchmark_build",
+                "tool_name": tool_name or None,
             }
 
         # batch: 展开子 actions 顺序执行，返回所有子结果

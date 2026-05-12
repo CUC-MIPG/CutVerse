@@ -1,11 +1,13 @@
 """
-UseIt Local Engine - 主入口
+UseIt Local Engine — 主入口（OSWorld-Win benchmark build）
 
-本地服务引擎，提供:
-- Excel 控制器
-- AutoCAD 控制器
-- Computer Use 控制器
-- CUA 请求路由
+本地服务引擎，运行在 Windows VM 内部，向 host 上的 benchmark agent 提供:
+
+- Computer Use 控制器（鼠标 / 键盘 / 截图 / 剪贴板 / 窗口 / 文件系统）
+- 系统信息端点（健康检查 / 屏幕分辨率）
+
+其它老控制器（Excel / Word / PPT / AutoCAD / Browser / Notification / Project）
+在 P1 已被移除，benchmark 评测不需要。
 
 端口: 8324 (默认)
 
@@ -144,9 +146,13 @@ from core import controller_registry
 # ============================================================
 
 app = FastAPI(
-    title="UseIt Local Engine",
-    description="本地服务引擎 - 提供 Excel、AutoCAD、Computer Use 等控制器",
-    version="2.0.0",
+    title="UseIt Local Engine (OSWorld-Win benchmark build)",
+    description=(
+        "Local automation service that runs inside the Windows VM. Exposes "
+        "the Computer-Use API (`/api/v1/computer/*`) used by the benchmark "
+        "agent loop."
+    ),
+    version="2.1.0",
     docs_url="/docs",
     redoc_url="/redoc",
 )
@@ -178,29 +184,14 @@ async def startup_event():
     logger.info(f"  Working Dir: {os.getcwd()}")
     logger.info("=" * 60)
 
-    # Office 控制器（Word, Excel, PPT）使用懒加载模式
-    # 它们在 api/v1/*.py 中首次调用时自动实例化，无需在此注册
-    office_controllers = ["word", "excel", "ppt"]
-    
-    # 其他控制器通过 registry 注册（如需要）
-    # controllers_to_register = [
-    #     ("autocad", "controllers.autocad.controller", "AutoCADController"),
-    #     ("computer", "controllers.computer_use.controller", "ComputerUseController"),
-    # ]
-    # for name, module_path, class_name in controllers_to_register:
-    #     try:
-    #         module = __import__(module_path, fromlist=[class_name])
-    #         controller_class = getattr(module, class_name)
-    #         controller = controller_class()
-    #         controller_registry.register(name, controller)
-    #         logger.info(f"  [OK] Registered controller: {name}")
-    #     except Exception as e:
-    #         logger.error(f"  [X] Failed to register {name} controller: {e}")
-    # await controller_registry.initialize_all()
+    # Benchmark build: only the Computer Use controller is exposed.
+    # The Office / AutoCAD / Browser / Notification / Project controllers
+    # were removed in P1; lazy-loading any of them would now fail.
+    available_apis = ["computer", "system"]
 
     logger.info("=" * 60)
     logger.info("  Local Engine Started")
-    logger.info(f"  Available APIs: {office_controllers}")
+    logger.info(f"  Available APIs: {available_apis}")
     logger.info("=" * 60)
 
 @app.on_event("shutdown")

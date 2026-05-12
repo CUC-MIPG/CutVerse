@@ -1,5 +1,9 @@
 """
-API v1 主路由 - 聚合所有子路由
+API v1 主路由 — 聚合所有子路由。
+
+OSWorld-Win benchmark build：只保留 system + computer 两个子路由。其余
+controller（excel / word / ppt / autocad / browser / notification / project）
+在 P1 已被删除，benchmark 评测不需要。
 
 端点格式: /api/v1/{controller}/{action}
 """
@@ -7,26 +11,12 @@ API v1 主路由 - 聚合所有子路由
 from fastapi import APIRouter
 
 from .system import router as system_router
-from .excel import router as excel_router
 from .computer import router as computer_router
-from .browser import router as browser_router
-from .word import router as word_router
-from .ppt import router as ppt_router
-from .notification import router as notification_router
-from .project import router as project_router
-from .autocad import router as autocad_router
 
 router = APIRouter(prefix="/api/v1", tags=["API v1"])
 
 # System endpoints (health, info, capabilities)
 router.include_router(system_router, tags=["System"])
 
-# Controller endpoints
-router.include_router(excel_router, prefix="/excel", tags=["Excel"])
-router.include_router(word_router, prefix="/word", tags=["Word"])
-router.include_router(ppt_router, prefix="/ppt", tags=["PowerPoint"])
-router.include_router(autocad_router, prefix="/autocad", tags=["AutoCAD"])
+# Computer-use endpoints: /api/v1/computer/{step,screen,screenshot}
 router.include_router(computer_router, prefix="/computer", tags=["Computer"])
-router.include_router(browser_router, prefix="/browser", tags=["Browser"])
-router.include_router(notification_router, prefix="/notification", tags=["Notification"])
-router.include_router(project_router, prefix="/project", tags=["Project"])

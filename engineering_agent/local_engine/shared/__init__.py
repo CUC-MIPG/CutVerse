@@ -1,27 +1,22 @@
 """
-Shared Types Package
+shared — vestigial namespace.
 
-共享类型定义，供 AI_Run 和 Local Engine 使用
+Originally hosted shared types between AI_Run and Local Engine for CUA
+request routing. Trimmed to an empty stub in P3 (benchmark build does not
+do cua_request routing — the Local Engine just exposes the OpenAI-CUA
+computer API directly).
 """
 
-__version__ = "1.0.0"
+__version__ = "2.1.0"
 
 from .types import (
-    CUARequestType,
     REQUEST_TYPE_MAPPING,
-    ExcelSnapshotParams,
-    ExcelSheetNamesParams,
-    ExcelSheetSummaryParams,
     validate_request_type,
     get_supported_request_types,
 )
 
 __all__ = [
-    "CUARequestType",
     "REQUEST_TYPE_MAPPING",
-    "ExcelSnapshotParams",
-    "ExcelSheetNamesParams",
-    "ExcelSheetSummaryParams",
     "validate_request_type",
     "get_supported_request_types",
 ]
