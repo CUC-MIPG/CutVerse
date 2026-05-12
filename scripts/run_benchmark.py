@@ -5,7 +5,7 @@ CLI for running a single OSWorld-style task against a Windows VM.
 Examples
 --------
 
-Run a single ad-hoc task:
+Run a single ad-hoc task against an already-running VM at a known IP:
 
     python scripts/run_benchmark.py \\
         --model claude-sonnet-4-5-20250929 \\
@@ -15,6 +15,15 @@ Run a single ad-hoc task:
         --computer-url http://192.168.1.50:8324 \\
         --max-steps 30
 
+Run a single task with automatic Hyper-V snapshot revert:
+
+    python scripts/run_benchmark.py \\
+        --model "claude-4.6-opus[benchmark]" \\
+        --api-key $ANTHROPIC_API_KEY \\
+        --task "Open Notepad and type Hello" \\
+        --vm-name UseIt-Dev-VM \\
+        --vm-snapshot clean-baseline
+
 Run a YAML task suite (one task per file):
 
     python scripts/run_benchmark.py \\
@@ -22,12 +31,19 @@ Run a YAML task suite (one task per file):
         --suite tasks/ \\
         --output runs/2026-05-12/
 
-Each task file is the minimal schema:
+Each task file follows this schema (all `vm.*` fields optional — if
+`vm.name` is set, the runner reverts to `vm.snapshot` (if given), starts
+the VM, waits for the in-VM Local Engine to become healthy, and then
+runs the task. Otherwise it falls back to `--computer-url`.):
 
     instruction: "..."
-    vm_snapshot: "fresh"     # optional, restored before run (TODO)
-    initial_files: []        # optional (TODO)
-    task_config: {...}       # optional, forwarded to the evaluator
+    vm:
+      name: UseIt-Dev-VM            # Hyper-V VM name (host-side)
+      snapshot: clean-baseline      # revert before each run (optional)
+      local_engine_port: 8324       # default
+      wait_for_local_engine_seconds: 90
+      auto_start: true              # default
+    task_config: {...}              # optional, forwarded to the evaluator
 """
 
 from __future__ import annotations
@@ -52,7 +68,7 @@ if _AI_RUN.is_dir() and str(_AI_RUN) not in sys.path:
     sys.path.insert(0, str(_AI_RUN))
 
 
-from agent import BenchmarkAgent  # noqa: E402
+from agent import BenchmarkAgent, VMSpec  # noqa: E402
 
 
 def _parse_args() -> argparse.Namespace:
@@ -63,10 +79,36 @@ def _parse_args() -> argparse.Namespace:
     p.add_argument(
         "--computer-url",
         default=os.getenv("LOCAL_ENGINE_URL", "http://localhost:8324"),
-        help="Local Engine URL inside the Windows VM (default: http://localhost:8324)",
+        help="Local Engine URL inside the Windows VM. Ignored when --vm-name is set "
+             "(default: http://localhost:8324)",
     )
     p.add_argument("--max-steps", type=int, default=30)
     p.add_argument("--os-name", default="Windows")
+
+    # VM control (Hyper-V; Windows hosts only)
+    p.add_argument(
+        "--vm-name",
+        default=os.getenv("BENCH_VM_NAME"),
+        help="Hyper-V VM name. When set, the runner will revert / start the "
+             "VM and auto-discover its Local Engine URL before each task.",
+    )
+    p.add_argument(
+        "--vm-snapshot",
+        default=os.getenv("BENCH_VM_SNAPSHOT"),
+        help="Hyper-V snapshot/checkpoint name to revert to before each task.",
+    )
+    p.add_argument("--vm-engine-port", type=int, default=8324)
+    p.add_argument(
+        "--vm-wait-seconds",
+        type=int,
+        default=90,
+        help="Max seconds to wait for the in-VM Local Engine /health to respond.",
+    )
+    p.add_argument(
+        "--vm-no-autostart",
+        action="store_true",
+        help="Fail (instead of starting the VM) if the VM is not already running.",
+    )
 
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument("--task", help="Inline task instruction (single run)")
@@ -90,6 +132,36 @@ def _parse_args() -> argparse.Namespace:
         help="Which evaluator to use; 'vlm' is a placeholder until the user wires it in",
     )
     return p.parse_args()
+
+
+def _vm_spec_from_task(args: argparse.Namespace, task_cfg: Dict[str, Any]) -> Optional[VMSpec]:
+    """
+    Build a VMSpec for this task.
+
+    Precedence: CLI `--vm-name` wins if set; otherwise the per-task `vm:`
+    block is used; if neither defines a VM, returns None (and the runner
+    falls back to `--computer-url`).
+    """
+    cli_name = args.vm_name
+    task_vm = task_cfg.get("vm") or {}
+
+    name = cli_name or task_vm.get("name")
+    if not name:
+        return None
+
+    snapshot = args.vm_snapshot if cli_name else task_vm.get("snapshot")
+    if snapshot is None and not cli_name:
+        snapshot = task_vm.get("snapshot")
+
+    return VMSpec(
+        name=name,
+        snapshot=snapshot,
+        local_engine_port=int(task_vm.get("local_engine_port", args.vm_engine_port)),
+        wait_for_local_engine_seconds=int(
+            task_vm.get("wait_for_local_engine_seconds", args.vm_wait_seconds)
+        ),
+        auto_start=bool(task_vm.get("auto_start", not args.vm_no_autostart)),
+    )
 
 
 def _load_task_file(path: Path) -> Dict[str, Any]:
@@ -123,11 +195,12 @@ def _build_evaluator(kind: str):
 
 
 async def _run_single(
-    agent: BenchmarkAgent,
+    args: argparse.Namespace,
     case_id: str,
     task_cfg: Dict[str, Any],
     out_dir: Path,
     log_dir: Optional[Path],
+    evaluator: Any,
 ) -> Dict[str, Any]:
     instruction = task_cfg["instruction"]
     print(f"\n=== [{case_id}] {instruction[:80]} ===")
@@ -136,10 +209,36 @@ async def _run_single(
     if case_log is not None:
         case_log.mkdir(parents=True, exist_ok=True)
 
+    vm_spec = _vm_spec_from_task(args, task_cfg)
+    if vm_spec:
+        print(
+            f"  vm: name={vm_spec.name!r} snapshot={vm_spec.snapshot!r} "
+            f"wait={vm_spec.wait_for_local_engine_seconds}s"
+        )
+
+    # One agent per task so the VM-prepare logic runs each iteration.
+    agent = BenchmarkAgent(
+        model=args.model,
+        api_key=args.api_key,
+        base_url=args.base_url,
+        computer_url=args.computer_url,
+        max_steps=args.max_steps,
+        os_name=args.os_name,
+        artifacts_dir=str(out_dir / "screenshots" / case_id),
+        evaluator=evaluator,
+        vm_spec=vm_spec,
+    )
+
+    def _on_event(event: Dict[str, Any]) -> None:
+        et = event.get("type")
+        if et == "vm_preparing":
+            print(f"  vm[{event.get('step')}] {event.get('message')}")
+
     traj = await agent.run_task(
         instruction,
         task_config=task_cfg.get("task_config"),
         log_dir=str(case_log) if case_log else None,
+        event_callback=_on_event,
     )
 
     out_path = out_dir / f"{case_id}.json"
@@ -174,33 +273,26 @@ async def _main_async(args: argparse.Namespace) -> int:
         args.log_dir.mkdir(parents=True, exist_ok=True)
 
     evaluator = _build_evaluator(args.evaluator)
-    agent_obj = BenchmarkAgent(
-        model=args.model,
-        api_key=args.api_key,
-        base_url=args.base_url,
-        computer_url=args.computer_url,
-        max_steps=args.max_steps,
-        os_name=args.os_name,
-        artifacts_dir=str(args.output / "screenshots"),
-        evaluator=evaluator,
-    )
 
     summary: List[Dict[str, Any]] = []
 
     if args.task:
         summary.append(
             await _run_single(
-                agent_obj,
+                args,
                 case_id="adhoc",
                 task_cfg={"instruction": args.task},
                 out_dir=args.output,
                 log_dir=args.log_dir,
+                evaluator=evaluator,
             )
         )
     else:
         for case_id, task_cfg in _iter_suite_tasks(args.suite):
             summary.append(
-                await _run_single(agent_obj, case_id, task_cfg, args.output, args.log_dir)
+                await _run_single(
+                    args, case_id, task_cfg, args.output, args.log_dir, evaluator
+                )
             )
 
     (args.output / "summary.json").write_text(

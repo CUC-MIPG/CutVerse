@@ -14,6 +14,14 @@ export interface ModelProfileInfo {
   max_tokens: number;
 }
 
+export interface VmSpecPayload {
+  name: string;
+  snapshot?: string;
+  local_engine_port?: number;
+  wait_for_local_engine_seconds?: number;
+  auto_start?: boolean;
+}
+
 export interface RunTaskRequest {
   instruction: string;
   model: string;
@@ -24,6 +32,10 @@ export interface RunTaskRequest {
   os_name?: string;
   log_dir?: string;
   task_config?: Record<string, unknown>;
+  /** Optional Hyper-V VM spec. When provided, the agent reverts/starts
+   * the VM and derives `computer_url` itself; the top-level
+   * `computer_url` field is then ignored. */
+  vm?: VmSpecPayload;
 }
 
 export type StepActionDict = Record<string, any>;

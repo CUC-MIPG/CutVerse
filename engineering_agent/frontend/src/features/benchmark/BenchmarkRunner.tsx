@@ -3,6 +3,7 @@ import ScreenViewer from '@/features/workspace/screen-viewer/ScreenViewer';
 import { ModelSelector, type ModelSelectorValue } from './ModelSelector';
 import { TaskInput } from './TaskInput';
 import { TrajectoryView } from './TrajectoryView';
+import { VmControl, DEFAULT_VM_CONTROL, type VmControlValue } from './VmControl';
 import { runTaskStream } from './api';
 import type {
   EvaluationDict,
@@ -21,6 +22,7 @@ const DEFAULT_MODEL: ModelSelectorValue = {
 
 export function BenchmarkRunner() {
   const [model, setModel] = useState<ModelSelectorValue>(DEFAULT_MODEL);
+  const [vm, setVm] = useState<VmControlValue>(DEFAULT_VM_CONTROL);
   const [instruction, setInstruction] = useState('');
   const [steps, setSteps] = useState<StepRecord[]>([]);
   const [status, setStatus] = useState<'idle' | 'running' | 'finished' | 'error'>('idle');
@@ -28,6 +30,7 @@ export function BenchmarkRunner() {
   const [agentCompleted, setAgentCompleted] = useState(false);
   const [evaluation, setEvaluation] = useState<EvaluationDict | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [vmStatus, setVmStatus] = useState<string>('');
 
   const abortRef = useRef<(() => void) | null>(null);
 
@@ -86,6 +89,11 @@ export function BenchmarkRunner() {
           // Currently the executed result is folded into the next perception;
           // no UI mutation needed beyond what step_plan already showed.
           break;
+        case 'vm_preparing':
+          setVmStatus(
+            `[${(ev as any).step ?? '...'}] ${(ev as any).message ?? ''}`.trim(),
+          );
+          break;
         case 'task_end':
           setHaltedReason((ev as any).halted_reason || '');
           setAgentCompleted(Boolean((ev as any).agent_completed));
@@ -121,6 +129,7 @@ export function BenchmarkRunner() {
     setAgentCompleted(false);
     setEvaluation(null);
     setErrorMessage(null);
+    setVmStatus(vm.enabled ? '[init] Preparing VM…' : '');
 
     const ctrl = runTaskStream(
       {
@@ -130,6 +139,14 @@ export function BenchmarkRunner() {
         base_url: model.baseUrl || undefined,
         computer_url: model.computerUrl || 'http://127.0.0.1:8324',
         max_steps: model.maxSteps,
+        vm: vm.enabled
+          ? {
+              name: vm.vmName,
+              snapshot: vm.snapshot || undefined,
+              local_engine_port: vm.port,
+              wait_for_local_engine_seconds: vm.waitSeconds,
+            }
+          : undefined,
       },
       handleEvent,
     );
@@ -149,7 +166,7 @@ export function BenchmarkRunner() {
     } finally {
       abortRef.current = null;
     }
-  }, [instruction, model, status, handleEvent]);
+  }, [instruction, model, vm, status, handleEvent]);
 
   const handleAbort = useCallback(() => {
     abortRef.current?.();
@@ -164,9 +181,10 @@ export function BenchmarkRunner() {
 
       {/* Right: control + trajectory */}
       <div className="flex flex-col md:basis-1/3 md:min-w-[340px] md:max-w-[520px] h-full bg-white">
-        <div className="px-3 py-3 border-b border-black/10 space-y-3">
+        <div className="px-3 py-3 border-b border-black/10 space-y-3 overflow-y-auto max-h-[60%]">
           <h1 className="text-[14px] font-semibold">OSWorld-Win Benchmark</h1>
           <ModelSelector value={model} onChange={setModel} disabled={status === 'running'} />
+          <VmControl value={vm} onChange={setVm} disabled={status === 'running'} />
           <TaskInput
             value={instruction}
             onChange={setInstruction}
@@ -174,6 +192,11 @@ export function BenchmarkRunner() {
             onAbort={handleAbort}
             running={status === 'running'}
           />
+          {vmStatus && (
+            <div className="text-[11px] text-black/70 italic break-words">
+              VM: {vmStatus}
+            </div>
+          )}
         </div>
         <TrajectoryView
           steps={steps}

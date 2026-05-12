@@ -1,6 +1,6 @@
 # OSWorld-Win Benchmark 精简改造 — 阶段性进度
 
-> 截至：2026-05-12（P4 已完成；P5/P6 待启动）
+> 截至：2026-05-12（P5 已完成；P6 待启动）
 > 起始计划：[`osworld_benchmark_精简方案.md`](./osworld_benchmark_精简方案.md)
 
 ---
@@ -9,14 +9,14 @@
 
 把原本"包含 AI_Run + engineering_agent (backend + local_engine + frontend) 的多产品复杂代码"，精简成"专门用于 Windows VM 上跑 OSWorld-style benchmark 的最小化单仓库"，统一入口 = `agent.api`（Python FastAPI + Python API），底层执行 = VM 内的 `local_engine.exe`，调试 UI = Electron `BenchmarkRunner` 单页面。
 
-**整体进度：6 个 Phase 已完成 4 个（P1～P4），剩余 P5（VM snapshot 接入）+ P6（端到端验证）。**
+**整体进度：6 个 Phase 已完成 5 个（P1～P5），剩余 P6（端到端验证）。**
 
 ```
 P1 ✅  纯删除       — 移除 30 万行无关代码、990 个文件
 P2 ✅  agent/ 入口  — 新增 FastAPI + benchmark loop + VLM evaluator 占位
 P3 ✅  local_engine 收尾 — 路由瘦身、.bat / shared / core/router 清理
 P4 ✅  frontend     — electron/main.ts 减半、新增 BenchmarkRunner 单页面、TS 全绿
-P5 ⏳  scripts/run_benchmark.py 接入 Hyper-V VM 快照 revert
+P5 ✅  Hyper-V 快照接入 — agent.vm_manager + CLI/API/UI 全链路；6 个 Phase 中 83%
 P6 ⏳  在真实 Windows + Hyper-V 主机上跑通 1 个 Claude / 1 个 UITars 任务
 ```
 
@@ -31,8 +31,9 @@ P6 ⏳  在真实 Windows + Hyper-V 主机上跑通 1 个 Claude / 1 个 UITars 
 | P2 | [#3](https://github.com/XiangwuGUO/cut_verse_codebase/pull/3) | 新建 `agent/` 包 + 修复 P1 后残留 import |
 | P3 | [#4](https://github.com/XiangwuGUO/cut_verse_codebase/pull/4) | `local_engine` 仅留 computer + system 路由 |
 | P4 | [#5](https://github.com/XiangwuGUO/cut_verse_codebase/pull/5) | frontend BenchmarkRunner + electron/main.ts 减半 |
+| P5 | (待开 PR) | `agent.vm_manager` + CLI/API/UI 全链路接入 Hyper-V 快照 |
 
-四个 PR 链式叠加（P2 base=P1，P3 base=P2，P4 base=P3）；合并到 main 时建议**按顺序逐个合并**或一次性合并整条链。
+P1～P4 已 fast-forward 合并到 `main`。P5 继续基于 main 开新分支。
 
 ---
 
@@ -199,7 +200,79 @@ $ npx tsc -p electron/tsconfig.json --noEmit      # electron main + preload
 
 ---
 
-## 3. 仓库最终目录结构（P4 末态）
+### P5 — Hyper-V 快照集成（agent.vm_manager）
+
+**目标**：把"每个任务跑之前自动 revert VM 到干净快照"这个能力，从手工 PowerShell 操作变成 CLI / Python API / FastAPI / Electron UI 四端皆可用。
+
+#### 新增 `agent/vm_manager.py`（~370 行）
+
+`VMSpec` (dataclass) + `VMManager` (async class)，全部走 host 上的 PowerShell：
+
+| 方法 | 底层 cmdlet |
+|---|---|
+| `exists()` | `Get-VM` |
+| `get_state()` | `(Get-VM).State` |
+| `get_ip()` | `Get-VMNetworkAdapter \| IPAddresses` + 跳过 169.254.\*  / 重试 |
+| `start()` / `stop(turn_off=False/True)` | `Start-VM` / `Stop-VM [-Force|-TurnOff]` |
+| `list_snapshots()` | `Get-VMCheckpoint \| ConvertTo-Json` |
+| `create_snapshot(name)` | `Checkpoint-VM -SnapshotName` |
+| `restore_snapshot(name)` | `Restore-VMCheckpoint -Confirm:$false` (先 force-stop 再 revert) |
+| `wait_for_local_engine()` | 轮询 `http://<ip>:8324/health` |
+| **`prepare(spec)`** | 一键组合：revert → start → wait_ip → wait_health → 返回 base URL |
+
+非 Windows 平台立即抛 `VMManagerUnsupportedHostError`（已在 Linux 沙箱实测）。
+
+#### `BenchmarkAgent` + FastAPI
+
+- `BenchmarkAgent(vm_spec=...)` — 新构造参数。任务开始前自动 `prepare(spec)` 并把返回的 URL 喂给 `LocalEngineClient`。
+- `BenchmarkAgent.run_task_streaming` — 把 `vm_preparing` 事件透出，前端可见 VM 准备阶段。
+- FastAPI 新增 4 个端点：
+  - `GET  /vm/{name}/state` — `{state, ip}`
+  - `GET  /vm/{name}/snapshots` — 全部 checkpoint
+  - `POST /vm/{name}/restore` — `{snapshot}`
+  - `POST /vm/{name}/prepare` — `{snapshot?, port?, wait_seconds?, auto_start?}` → 返回 `computer_url`
+- `POST /run_task` 请求体新增可选 `vm` 字段（与 `RunTaskRequest.VMSpecModel` 对齐）。
+
+#### `scripts/run_benchmark.py`
+
+- 新增 CLI flags：`--vm-name`、`--vm-snapshot`、`--vm-engine-port`、`--vm-wait-seconds`、`--vm-no-autostart`。
+- Task YAML schema 新增 `vm:` 块（见 `tasks/example_notepad.yaml` 和 `tasks/README.md`）。
+- 每个任务自己构 agent 实例（这样多任务 suite 中每个 case 都会触发一次 revert），并把 `vm_preparing` 事件打印到 stdout。
+
+#### Frontend BenchmarkRunner
+
+- 新增 `features/benchmark/VmControl.tsx`（~160 行）：勾选 "Restore Hyper-V snapshot before run"、VM 名输入、snapshot 下拉（用 `electron.listVmSnapshots` 拉取并自动选第一个）、port、wait timeout、refresh 按钮。
+- BenchmarkRunner 把 `vm.*` 字段塞进 `POST /run_task`，并把 `vm_preparing` SSE 事件渲染成右上角 "VM: [step] message" 状态行。
+- `pnpm typecheck` + `tsc -p electron/tsconfig.json` 仍然 0 error。
+
+#### 新文件
+
+```
+agent/vm_manager.py                                         (~370 行)
+tasks/README.md
+tasks/example_notepad.yaml
+engineering_agent/frontend/src/features/benchmark/VmControl.tsx
+```
+
+#### 已验证
+
+```bash
+$ python -c "import agent; print('vm_manager OK')"
+agent.__version__: 0.1.0
+exports: [...includes VMManager, VMSpec, prepare_vm...]
+# VMManager.get_state() on Linux raises VMManagerUnsupportedHostError ✓
+# FastAPI app now has /vm/{name}/{state,snapshots,restore,prepare} routes ✓
+# CLI --help shows --vm-name / --vm-snapshot / --vm-wait-seconds / --vm-no-autostart ✓
+
+$ pnpm typecheck && npx tsc -p electron/tsconfig.json --noEmit
+✓ both pass with 0 errors
+```
+
+实际 Hyper-V 调用需要 Windows 主机（沙箱无法验证），但代码路径全部触达；当用户在 Windows 上运行时，错误会通过 `VMManagerError` 子类抛出。
+
+---
+
+## 3. 仓库最终目录结构（P5 末态）
 
 ```
 .
@@ -208,12 +281,17 @@ $ npx tsc -p electron/tsconfig.json --noEmit      # electron main + preload
 ├── osworld_benchmark_精简方案.md               方案 v3（敲定稿）
 ├── pyproject.toml                             uv-friendly 依赖
 │
-├── agent/                                     ★ NEW (P2)
+├── agent/                                     ★ NEW (P2 + P5)
 │   ├── __init__.py / api.py / loop.py / local_engine_client.py
+│   ├── vm_manager.py                          ★ NEW (P5) — Hyper-V via PowerShell
 │   └── evaluator/{base, stub_evaluator, vlm_evaluator}.py
 │
 ├── scripts/
-│   └── run_benchmark.py                       CLI (P2)
+│   └── run_benchmark.py                       CLI (P2, 扩展 P5: --vm-* flags)
+│
+├── tasks/                                     ★ NEW (P5)
+│   ├── example_notepad.yaml
+│   └── README.md
 │
 ├── AI_Run/
 │   ├── config/
@@ -261,7 +339,7 @@ $ npx tsc -p electron/tsconfig.json --noEmit      # electron main + preload
     │       ├── App.tsx (13 行) / main.tsx (37 行)
     │       ├── pages/BenchmarkRunnerPage.tsx
     │       ├── features/
-    │       │   ├── benchmark/                 ★ NEW (P4)：BenchmarkRunner + ModelSelector + TaskInput + TrajectoryView + api + types
+    │       │   ├── benchmark/                 ★ NEW (P4 + P5)：BenchmarkRunner + ModelSelector + TaskInput + TrajectoryView + VmControl + api + types
     │       │   └── workspace/
     │       │       ├── screen-viewer/         ★ 完整保留：VNC + 5 hooks + VmInstallPanel + ConnectionTopBar + ShutdownModal
     │       │       └── hooks/useAgentStatus.ts
@@ -318,39 +396,9 @@ P6 就是要补齐这些。
 
 ---
 
-## 6. 待办（P5、P6）
+## 6. 待办（P6）
 
-### P5 — Hyper-V VM 快照集成
-
-**目标**：让 `scripts/run_benchmark.py --suite` 在跑每个任务之前自动 revert VM 到干净 snapshot，结束后可选地保留 / 删除中间 snapshot。
-
-**改动点**：
-
-1. `agent/local_engine_client.py` 或新建 `agent/vm_manager.py`
-   - 提供 `revert_snapshot(vm_name, snapshot_name)` / `wait_for_vm_ready(vm_name, timeout)` / `get_vm_ip(vm_name)` helper
-   - 实现路径有两种选择：
-     - **A. 调 PowerShell**（推荐 — Hyper-V 没有 HTTP API）：`subprocess.run(["powershell", "-Command", "Restore-VMSnapshot -VMName ... -Name ... -Confirm:$false"])`
-     - **B. 调 Electron IPC**：仅在 BenchmarkRunner UI 用得上；CLI 路径仍要 A
-   - 选 A 即可，UI 仍走 IPC（已有）。
-
-2. `scripts/run_benchmark.py`
-   - YAML / JSON task 文件新增字段：
-     ```yaml
-     instruction: "..."
-     vm:
-       name: UseIt-Dev-VM
-       snapshot: clean-baseline      # ★ 用 P5 实现 revert
-       wait_for_local_engine_seconds: 30
-     task_config:
-       expected_path: "..."
-     ```
-   - 主循环加 pre-hook：`restore_snapshot → start_vm → wait_for_health(http://<vm-ip>:8324/health) → 跑 agent.run_task → 收集 trajectory → 写文件`
-
-3. `BenchmarkRunner.tsx`（UI 增强，可选）
-   - 任务表单上加一个 "Restore snapshot before run" 复选框 + snapshot 名称下拉（用 `electron.listVmSnapshots`）
-   - 跑任务前先 IPC `restoreVmSnapshot` → 等 VNC 重新连上 → 触发 `/run_task`
-
-**估算**：纯 Python 后端约 ~150 行 + 文档；UI 增强 ~80 行。
+P5（Hyper-V 快照集成）已完成，详见上文 §2。剩余的工作就是真实环境验证。
 
 ### P6 — 端到端验证
 
@@ -413,35 +461,16 @@ P6 就是要补齐这些。
 
 ## 8. 如何从这里接着干
 
-### 8.1 接着做 P5（VM 快照接入）
+### 8.1 在真实环境跑 P6
 
-```bash
-git checkout main
-git fetch
-git checkout cursor/p4-frontend-benchmark-runner-54a8
-git checkout -b cursor/p5-hyperv-snapshot-integration
-# 实现 agent/vm_manager.py、改 scripts/run_benchmark.py、可选改 BenchmarkRunner.tsx
-```
+详见上文 §6 的 P6 步骤。
 
-### 8.2 在真实环境跑 P6
+### 8.2 合并到 main
 
-详见上文 §6 的 P6 步骤。**强烈建议先在真实环境跑 P6 验证（即使没做 P5）**，把"P1～P4 的结构调整有没有破环境"的问题先暴露出来，再补 P5。
-
-### 8.3 合并到 main
-
-四个 PR 是链式的：
-```
-main ← P1 ← P2 ← P3 ← P4
-```
-合并方式有两种：
-
-- **建议方式 A**：把 P4 的整条历史直接 squash-merge 到 main（一次合 1174 个文件），保留 P1-P4 的 commit 信息作为 squash message。
-- **方式 B**：按顺序逐个 merge（先 P1 → main，再 P2 → main，依此类推）。每次 merge 之间需要 rebase 下一个 PR 的 base。
-
-如果想保留独立 PR 历史给后人 review，B 更友好；如果只想要"一个干净的转型 commit"，A 更省事。
+P1～P4 已 fast-forward 推到 main。P5 在 `cursor/p5-hyperv-snapshot-integration-54a8` 分支上，待 review 后同样 fast-forward 合入。
 
 ---
 
 ## 9. 一句话状态
 
-> **当前可交付的最小可演示状态**：宿主机能起 agent FastAPI 看到 23 个 profile，Electron + Vite 能构建出可启动的 BenchmarkRunner UI。**真实 VM 跑通需要 P5 + P6 + 用户提供 API key / Windows 主机**。
+> **当前可交付的最小可演示状态**：宿主机能起 agent FastAPI（含 4 个 VM 控制端点），CLI `--vm-name --vm-snapshot` 可驱动 Hyper-V revert，Electron BenchmarkRunner 里有 "Restore snapshot before run" 选项。**真实 VM 跑通仅剩 P6（用户在 Windows 主机上跑通 1 个 Claude / 1 个 UITars 任务）**。

@@ -27,6 +27,13 @@ from .api import BenchmarkAgent, run_task  # noqa: E402
 from .loop import Trajectory, StepRecord, benchmark_loop  # noqa: E402
 from .local_engine_client import LocalEngineClient  # noqa: E402
 from .evaluator import BaseEvaluator, EvaluationResult, StubEvaluator  # noqa: E402
+from .vm_manager import (  # noqa: E402
+    VMSpec,
+    VMManager,
+    VMManagerError,
+    VMManagerUnsupportedHostError,
+    prepare_vm,
+)
 
 __all__ = [
     "BenchmarkAgent",
@@ -38,6 +45,11 @@ __all__ = [
     "BaseEvaluator",
     "EvaluationResult",
     "StubEvaluator",
+    "VMSpec",
+    "VMManager",
+    "VMManagerError",
+    "VMManagerUnsupportedHostError",
+    "prepare_vm",
 ]
 
 __version__ = "0.1.0"

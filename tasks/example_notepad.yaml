@@ -1,0 +1,31 @@
+# Example task — Windows VM benchmark.
+#
+# Schema:
+#   instruction: natural-language task (required)
+#   vm: Hyper-V VM config (optional). If `vm.name` is set, the runner
+#       reverts to `vm.snapshot` (if any), starts the VM, waits for the
+#       in-VM Local Engine to be healthy, and uses the auto-discovered
+#       VM IP. Without `vm`, the runner falls back to --computer-url.
+#   task_config: arbitrary dict forwarded to the evaluator.
+#
+# Run:
+#   python scripts/run_benchmark.py \
+#       --model "claude-4.6-opus[benchmark]" \
+#       --api-key $ANTHROPIC_API_KEY \
+#       --suite tasks/ \
+#       --output runs/example
+#
+instruction: "Open Notepad and type 'Hello, OSWorld!' into the document."
+
+vm:
+  name: UseIt-Dev-VM
+  snapshot: clean-baseline
+  local_engine_port: 8324
+  wait_for_local_engine_seconds: 90
+  auto_start: true
+
+task_config:
+  # Forwarded as-is to the evaluator. Add any structured hints / golden
+  # answers your VLM judge needs.
+  expected_window_title: "Untitled - Notepad"
+  expected_text: "Hello, OSWorld!"

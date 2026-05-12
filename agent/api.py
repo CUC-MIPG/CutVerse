@@ -26,7 +26,10 @@ import asyncio
 import json
 import os
 from pathlib import Path
-from typing import Any, AsyncGenerator, Awaitable, Callable, Dict, Optional
+from typing import TYPE_CHECKING, Any, AsyncGenerator, Awaitable, Callable, Dict, Optional
+
+if TYPE_CHECKING:
+    from .vm_manager import VMSpec  # noqa: F401
 
 
 # --------------------------------------------------------------------------
@@ -41,6 +44,12 @@ class BenchmarkAgent:
     Construction is cheap (no LLM call yet); the planner is created lazily
     on first use so unsupported models surface early but configuration
     errors don't crash at import time.
+
+    Provide a `vm_spec` to make the agent revert / start the target
+    Hyper-V VM and auto-discover the Local Engine URL before each task
+    (`computer_url` is then ignored). Without `vm_spec`, `computer_url`
+    is used verbatim (default behaviour, useful when the VM is already
+    running and you just want to drive it).
     """
 
     def __init__(
@@ -56,6 +65,7 @@ class BenchmarkAgent:
         local_benchmark_dir: Optional[str] = None,
         artifacts_dir: Optional[str] = None,
         evaluator: Optional["BaseEvaluator"] = None,  # noqa: F821
+        vm_spec: Optional["VMSpec"] = None,  # noqa: F821
     ) -> None:
         self.model = model
         self.api_key = api_key
@@ -68,6 +78,7 @@ class BenchmarkAgent:
         self.artifacts_dir = artifacts_dir
         self._planner = None
         self._evaluator = evaluator
+        self._vm_spec = vm_spec
 
     # ----- planner / client lazy construction --------------------------
 
@@ -111,11 +122,14 @@ class BenchmarkAgent:
             "uitars15": "DOUBAO_API_KEY",
         }.get(prompt_family, "API_KEY")
 
-    def _build_client(self) -> "LocalEngineClient":  # noqa: F821
+    def _build_client(
+        self, *, override_base_url: Optional[str] = None
+    ) -> "LocalEngineClient":  # noqa: F821
         from .local_engine_client import LocalEngineClient
 
         return LocalEngineClient(
-            base_url=self.computer_url, artifacts_dir=self.artifacts_dir
+            base_url=override_base_url or self.computer_url,
+            artifacts_dir=self.artifacts_dir,
         )
 
     def _build_evaluator(self):
@@ -126,6 +140,32 @@ class BenchmarkAgent:
         return StubEvaluator()
 
     # ----- public API --------------------------------------------------
+
+    async def _prepare_computer_url(
+        self,
+        event_callback: Optional[Callable[[Dict[str, Any]], Awaitable[None] | None]] = None,
+    ) -> str:
+        """
+        Returns the Local Engine URL to drive for the current task.
+
+        If `vm_spec` was supplied, revert / start the VM and wait for its
+        Local Engine to come online; otherwise return `computer_url`
+        unchanged.
+        """
+        if self._vm_spec is None:
+            return self.computer_url
+
+        from .vm_manager import VMManager
+
+        async def _emit(payload: Dict[str, Any]) -> None:
+            if event_callback is None:
+                return
+            res = event_callback({"type": "vm_preparing", **payload})
+            if hasattr(res, "__await__"):
+                await res
+
+        mgr = VMManager.from_spec(self._vm_spec)
+        return await mgr.prepare(self._vm_spec, progress=_emit)
 
     async def run_task(
         self,
@@ -140,7 +180,8 @@ class BenchmarkAgent:
         """Run one task end-to-end and return the Trajectory."""
         from .loop import benchmark_loop
 
-        client = self._build_client()
+        computer_url = await self._prepare_computer_url(event_callback)
+        client = self._build_client(override_base_url=computer_url)
         try:
             return await benchmark_loop(
                 instruction=instruction,
@@ -165,7 +206,29 @@ class BenchmarkAgent:
         """SSE-friendly variant that yields events as they happen."""
         from .loop import benchmark_loop_streaming
 
-        client = self._build_client()
+        # Stream VM-prepare progress events to the same callback channel.
+        events_queue: "asyncio.Queue[Dict[str, Any]]" = asyncio.Queue()
+
+        async def vm_progress(ev: Dict[str, Any]) -> None:
+            await events_queue.put(ev)
+
+        prep_task = asyncio.create_task(self._prepare_computer_url(vm_progress))
+        # Drain any queued VM progress events before the loop starts.
+        while not prep_task.done():
+            try:
+                ev = await asyncio.wait_for(events_queue.get(), timeout=0.5)
+                yield ev
+            except asyncio.TimeoutError:
+                continue
+        while not events_queue.empty():
+            yield await events_queue.get()
+        try:
+            computer_url = prep_task.result()
+        except Exception as exc:
+            yield {"type": "error", "message": f"{type(exc).__name__}: {exc}"}
+            return
+
+        client = self._build_client(override_base_url=computer_url)
         try:
             async for event in benchmark_loop_streaming(
                 instruction=instruction,
@@ -300,6 +363,13 @@ def make_app():
         allow_headers=["*"],
     )
 
+    class VMSpecModel(BaseModel):
+        name: str
+        snapshot: Optional[str] = None
+        local_engine_port: int = 8324
+        wait_for_local_engine_seconds: int = 90
+        auto_start: bool = True
+
     class RunTaskRequest(BaseModel):
         instruction: str = Field(..., description="Natural-language task")
         model: str = Field(..., description="Benchmark model name (see /models)")
@@ -310,6 +380,15 @@ def make_app():
         os_name: str = Field(default="Windows")
         log_dir: Optional[str] = None
         task_config: Optional[Dict[str, Any]] = None
+        vm: Optional[VMSpecModel] = Field(
+            default=None,
+            description=(
+                "Optional Hyper-V VM spec. If provided, the agent will "
+                "restore the snapshot / start the VM / wait for Local "
+                "Engine health before running the task — `computer_url` "
+                "is then ignored."
+            ),
+        )
 
     class PredictStepRequest(BaseModel):
         instruction: str
@@ -328,6 +407,89 @@ def make_app():
     @app.get("/models")
     async def models() -> Dict[str, Any]:
         return {"profiles": _list_profiles()}
+
+    # ----- VM control (Hyper-V; Windows host only) -----
+
+    class _VmRestoreBody(BaseModel):
+        snapshot: str
+
+    class _VmPrepareBody(BaseModel):
+        snapshot: Optional[str] = None
+        local_engine_port: int = 8324
+        wait_for_local_engine_seconds: int = 90
+        auto_start: bool = True
+
+    @app.get("/vm/{vm_name}/snapshots")
+    async def vm_snapshots(vm_name: str) -> Dict[str, Any]:
+        from .vm_manager import VMManager, VMManagerError
+
+        try:
+            mgr = VMManager(vm_name)
+            snaps = await mgr.list_snapshots()
+            return {
+                "snapshots": [
+                    {
+                        "name": s.name,
+                        "creation_time": s.creation_time,
+                        "parent_snapshot_name": s.parent_snapshot_name,
+                        "snapshot_type": s.snapshot_type,
+                    }
+                    for s in snaps
+                ]
+            }
+        except VMManagerError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.get("/vm/{vm_name}/state")
+    async def vm_state(vm_name: str) -> Dict[str, Any]:
+        from .vm_manager import VMManager, VMManagerError
+
+        try:
+            mgr = VMManager(vm_name)
+            state = await mgr.get_state()
+            ip = None
+            if state == "Running":
+                try:
+                    ip = await mgr.get_ip()
+                except VMManagerError:
+                    ip = None
+            return {"state": state, "ip": ip}
+        except VMManagerError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/vm/{vm_name}/restore")
+    async def vm_restore(vm_name: str, body: _VmRestoreBody) -> Dict[str, Any]:
+        from .vm_manager import VMManager, VMManagerError
+
+        try:
+            mgr = VMManager(vm_name)
+            await mgr.restore_snapshot(body.snapshot)
+            return {"ok": True, "snapshot": body.snapshot}
+        except VMManagerError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/vm/{vm_name}/prepare")
+    async def vm_prepare(vm_name: str, body: _VmPrepareBody) -> Dict[str, Any]:
+        """
+        End-to-end "make the VM ready": restore snapshot (if given) →
+        start → wait for Local Engine. Returns the resolved
+        `computer_url`.
+        """
+        from .vm_manager import VMManager, VMManagerError, VMSpec as _VMSpec
+
+        spec = _VMSpec(
+            name=vm_name,
+            snapshot=body.snapshot,
+            local_engine_port=body.local_engine_port,
+            wait_for_local_engine_seconds=body.wait_for_local_engine_seconds,
+            auto_start=body.auto_start,
+        )
+        try:
+            mgr = VMManager.from_spec(spec)
+            base_url = await mgr.prepare(spec)
+            return {"ok": True, "computer_url": base_url}
+        except VMManagerError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     @app.post("/predict_step")
     async def predict_step(req: PredictStepRequest) -> Dict[str, Any]:
@@ -353,6 +515,18 @@ def make_app():
 
     @app.post("/run_task")
     async def run_task_endpoint(req: RunTaskRequest):
+        vm_spec_obj = None
+        if req.vm is not None:
+            from .vm_manager import VMSpec as _VMSpec
+
+            vm_spec_obj = _VMSpec(
+                name=req.vm.name,
+                snapshot=req.vm.snapshot,
+                local_engine_port=req.vm.local_engine_port,
+                wait_for_local_engine_seconds=req.vm.wait_for_local_engine_seconds,
+                auto_start=req.vm.auto_start,
+            )
+
         agent_obj = BenchmarkAgent(
             model=req.model,
             api_key=req.api_key,
@@ -360,6 +534,7 @@ def make_app():
             computer_url=req.computer_url,
             os_name=req.os_name,
             max_steps=req.max_steps,
+            vm_spec=vm_spec_obj,
         )
 
         async def _stream() -> AsyncGenerator[bytes, None]:
