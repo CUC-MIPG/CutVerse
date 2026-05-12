@@ -31,9 +31,9 @@ P6 ⏳  在真实 Windows + Hyper-V 主机上跑通 1 个 Claude / 1 个 UITars 
 | P2 | [#3](https://github.com/XiangwuGUO/cut_verse_codebase/pull/3) | 新建 `agent/` 包 + 修复 P1 后残留 import |
 | P3 | [#4](https://github.com/XiangwuGUO/cut_verse_codebase/pull/4) | `local_engine` 仅留 computer + system 路由 |
 | P4 | [#5](https://github.com/XiangwuGUO/cut_verse_codebase/pull/5) | frontend BenchmarkRunner + electron/main.ts 减半 |
-| P5 | (待开 PR) | `agent.vm_manager` + CLI/API/UI 全链路接入 Hyper-V 快照 |
+| P5 | [#6](https://github.com/XiangwuGUO/cut_verse_codebase/pull/6) | `agent.vm_manager` + CLI/API/UI 全链路接入 Hyper-V 快照 |
 
-P1～P4 已 fast-forward 合并到 `main`。P5 继续基于 main 开新分支。
+P1～P4 已 fast-forward 合并到 `main`。P5 (PR #6) 待 review + 同样 fast-forward 合入。
 
 ---
 

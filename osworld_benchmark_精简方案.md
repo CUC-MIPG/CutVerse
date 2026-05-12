@@ -1,6 +1,13 @@
-# Windows-VM OSWorld-style Benchmark 精简版仓库 — 删减与重构方案 (v2)
+# Windows-VM OSWorld-style Benchmark 精简版仓库 — 删减与重构方案 (v3)
 
-> **核心约束（来自您 5/12 反馈，必读）：**
+> 📌 **本文档是最初的方案讨论稿（v1 → v3 经三轮反馈定稿）。**
+> 想看**实际执行进度**和按 phase 划分的改动清单，请去 [`PROGRESS.md`](./PROGRESS.md)。
+> 想看**当前用法**（CLI / Python / FastAPI 三种入口），请去 [`README.md`](./README.md)。
+> 截至 P5：方案中规划的 6 个 Phase 已完成 5 个（P1～P5），剩余 P6（真实 Windows + Hyper-V 主机端到端验证）。
+
+---
+
+> **核心约束（来自用户 5/12 反馈，方案敲定的前提）：**
 > 1. Benchmark **跑在 Windows VM 中**（Hyper-V），不需要 Linux/Ubuntu 后端。 `local_engine/controllers/computer_use/win_executor/` 全部原样保留。
 > 2. **VM 全套基础设施保留**：Hyper-V 安装 / VM 创建 / VM 启停 / IP 获取 / VNC / Z: 盘共享 / Local Engine 部署进 VM / `.ps1` 检查脚本 / PyInstaller 打包 `local_engine.exe`、`local_engine.spec`。这一块是产品稳定运行的"底座"，整体保留。
 > 3. Frontend 保留**人眼调试 prompt** 所需的核心部分（VNC、单步轨迹、模型/参数表单、任务输入），删除工程化无关 feature。
