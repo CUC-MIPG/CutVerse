@@ -210,32 +210,37 @@ async def shutdown_event():
 # API 端点
 # ============================================================
 
+_VERSION = "2.1.0"
+
+
 @app.get("/")
 async def root():
     """根路径"""
     return {
-        "service": "UseIt Local Engine",
-        "version": "2.0.0",
+        "service": "UseIt Local Engine (OSWorld-Win benchmark build)",
+        "version": _VERSION,
         "docs": "/docs",
     }
 
+
 @app.get("/health")
 async def health():
-    """健康检查端点"""
+    """健康检查端点（与 /api/v1/health 同源；前端兜底兼容）。"""
     return {
         "status": "ok",
         "service": "local_engine",
-        "version": "2.0.0",
+        "version": _VERSION,
         "pid": os.getpid(),
-        "controllers": controller_registry.list_controllers()
+        "controllers": controller_registry.list_controllers(),
     }
+
 
 @app.get("/info")
 async def info():
     """服务信息"""
     return {
-        "service": "UseIt Local Engine",
-        "version": "2.0.0",
+        "service": "UseIt Local Engine (OSWorld-Win benchmark build)",
+        "version": _VERSION,
         "python_version": sys.version,
         "platform": sys.platform,
         "pid": os.getpid(),
@@ -245,7 +250,9 @@ async def info():
             "health": "/health",
             "docs": "/docs",
             "redoc": "/redoc",
-        }
+            "computer": "/api/v1/computer/{step,screen,screenshot}",
+            "system": "/api/v1/{health,info,capabilities}",
+        },
     }
 
 # ============================================================
