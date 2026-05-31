@@ -245,16 +245,25 @@ PROFILE_REGISTRY: Dict[str, ModelProfile] = {
     # ---------- Kimi 系列 (Moonshot AI) ----------
     # Kimi 输出 pyautogui 代码，由 KimiBenchmarkPlanner 解析为统一 action space。
     # API key 从环境变量 KIMI_API_KEY 读取（kimi_agent.call_llm 内部硬编码 endpoint）。
-    "kimi-k2.5": ModelProfile(
-        name="Kimi K2.5",
-        model_id="kimi-k2.5",
+    #
+    # 公平性说明（与其它 benchmark agent 对齐）：
+    #   - 图像历史：kimi_agent 内部「总图数 = max_image_history_length（含当前帧）」。
+    #     设为 5 → 4 张历史 + 1 张当前 = 共 5 张，与 uitars15(max_image_history_length=5)
+    #     及 gpt53codex/qwen3vl(history_n=4 → 5 张) 完全一致。
+    #   - temperature=0.0：与其它 agent 一致，保证可复现/公平（kimi 官方 hosted endpoint
+    #     若锁定 temperature=1，请改走自部署，自部署同样用 0）。
+    #
+    # 评测主力为 K2.6（kimi-k2.6）。
+    "kimi-k2.6": ModelProfile(
+        name="Kimi K2.6",
+        model_id="kimi-k2.6",
         prompt_family="kimi",
         coordinate_system=CoordinateSystem.SCREEN_PIXEL,
         max_tokens=4096,
-        temperature=1.0,
+        temperature=0.0,
         agent_type="kimi",
         extra={
-            "max_image_history_length": 3,
+            "max_image_history_length": 5,   # 含当前帧共 5 张，与其它 agent 一致
             "coordinate_type": "relative",
             "thinking": True,
             "platform": "ubuntu",
@@ -263,16 +272,16 @@ PROFILE_REGISTRY: Dict[str, ModelProfile] = {
             "max_steps": 150,
         },
     ),
-    "kimi-k2.6": ModelProfile(
-        name="Kimi K2.6",
-        model_id="kimi-k2.6",
+    "kimi-k2.5": ModelProfile(
+        name="Kimi K2.5",
+        model_id="kimi-k2.5",
         prompt_family="kimi",
         coordinate_system=CoordinateSystem.SCREEN_PIXEL,
         max_tokens=4096,
-        temperature=1.0,
+        temperature=0.0,
         agent_type="kimi",
         extra={
-            "max_image_history_length": 8,
+            "max_image_history_length": 5,   # 含当前帧共 5 张，与其它 agent 一致
             "coordinate_type": "relative",
             "thinking": True,
             "platform": "ubuntu",
@@ -469,10 +478,10 @@ def get_profile(model_name: str) -> ModelProfile:
             prompt_family="kimi",
             coordinate_system=CoordinateSystem.SCREEN_PIXEL,
             max_tokens=4096,
-            temperature=1.0,
+            temperature=0.0,
             agent_type="kimi",
             extra={
-                "max_image_history_length": 8 if ("2.6" in lower or "k2.6" in lower) else 3,
+                "max_image_history_length": 5,   # 含当前帧共 5 张，与其它 agent 一致
                 "coordinate_type": "relative",
                 "thinking": True,
                 "platform": "ubuntu",

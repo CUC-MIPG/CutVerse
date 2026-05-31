@@ -187,7 +187,8 @@ class BenchmarkPlanner:
             kimi_agent = KimiAgent(
                 model=profile.model_id,
                 max_steps=extra.get("max_steps", 150),
-                max_image_history_length=extra.get("max_image_history_length", 3),
+                # 含当前帧共 5 张图，与 uitars15(=5)/gpt53codex(history_n=4→5) 等保持一致
+                max_image_history_length=extra.get("max_image_history_length", 5),
                 platform=extra.get("platform", "ubuntu"),
                 max_tokens=profile.max_tokens,
                 top_p=extra.get("top_p", 0.95),
