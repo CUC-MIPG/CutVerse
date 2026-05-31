@@ -12,6 +12,7 @@ Dispatch logic (driven by ModelProfile.agent_type):
     "qwen3vl"     → Qwen3VLBenchmarkPlanner
     "claude46opus" → Claude4OpusBenchmarkPlanner
     "evocua"      → EvoCUABenchmarkPlanner
+    "kimi"        → KimiBenchmarkPlanner  (Kimi K2.5/K2.6, pyautogui code output)
 
 Public interface mirrors UnifiedAutonomousPlanner so agent.py / handler_v2.py
 need zero changes.
@@ -177,6 +178,34 @@ class BenchmarkPlanner:
                 local_benchmark_dir=local_benchmark_dir,
             )
 
+        elif profile.agent_type == "kimi":
+            from .mm_agent.kimi.kimi_agent import KimiAgent
+            from .mm_agent.kimi.kimi_planner import KimiBenchmarkPlanner
+
+            extra = profile.extra or {}
+
+            kimi_agent = KimiAgent(
+                model=profile.model_id,
+                max_steps=extra.get("max_steps", 150),
+                max_image_history_length=extra.get("max_image_history_length", 3),
+                platform=extra.get("platform", "ubuntu"),
+                max_tokens=profile.max_tokens,
+                top_p=extra.get("top_p", 0.95),
+                temperature=profile.temperature,
+                action_space=extra.get("action_space", "pyautogui"),
+                observation_type=extra.get("observation_type", "screenshot"),
+                screen_size=tuple(extra.get("screen_size", (1920, 1080))),
+                coordinate_type=extra.get("coordinate_type", "relative"),
+                password=extra.get("password", "osworld-public-evaluation"),
+                thinking=extra.get("thinking", True),
+            )
+            self._planner = KimiBenchmarkPlanner(
+                agent=kimi_agent,
+                os_name=os_name,
+                node_id=node_id,
+                local_benchmark_dir=local_benchmark_dir,
+            )
+
         elif profile.agent_type == "gemini3flash":
             from .mm_agent.gemini_3_flash.gemini_3_flash_planner import Gemini3FlashBenchmarkPlanner
 
@@ -198,7 +227,7 @@ class BenchmarkPlanner:
         else:
             raise ValueError(
                 f"[BenchmarkPlanner] Unknown agent_type: {profile.agent_type!r}. "
-                f"Supported: uitars15, qwen3vl, claude46opus, evocua, gpt53codex, gemini3flash"
+                f"Supported: uitars15, qwen3vl, claude46opus, evocua, gpt53codex, gemini3flash, kimi"
             )
 
     # ------------------------------------------------------------------ #

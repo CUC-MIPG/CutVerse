@@ -242,6 +242,46 @@ PROFILE_REGISTRY: Dict[str, ModelProfile] = {
         },
     ),
 
+    # ---------- Kimi 系列 (Moonshot AI) ----------
+    # Kimi 输出 pyautogui 代码，由 KimiBenchmarkPlanner 解析为统一 action space。
+    # API key 从环境变量 KIMI_API_KEY 读取（kimi_agent.call_llm 内部硬编码 endpoint）。
+    "kimi-k2.5": ModelProfile(
+        name="Kimi K2.5",
+        model_id="kimi-k2.5",
+        prompt_family="kimi",
+        coordinate_system=CoordinateSystem.SCREEN_PIXEL,
+        max_tokens=4096,
+        temperature=1.0,
+        agent_type="kimi",
+        extra={
+            "max_image_history_length": 3,
+            "coordinate_type": "relative",
+            "thinking": True,
+            "platform": "ubuntu",
+            "top_p": 0.95,
+            "screen_size": (1920, 1080),
+            "max_steps": 150,
+        },
+    ),
+    "kimi-k2.6": ModelProfile(
+        name="Kimi K2.6",
+        model_id="kimi-k2.6",
+        prompt_family="kimi",
+        coordinate_system=CoordinateSystem.SCREEN_PIXEL,
+        max_tokens=4096,
+        temperature=1.0,
+        agent_type="kimi",
+        extra={
+            "max_image_history_length": 8,
+            "coordinate_type": "relative",
+            "thinking": True,
+            "platform": "ubuntu",
+            "top_p": 0.95,
+            "screen_size": (1920, 1080),
+            "max_steps": 150,
+        },
+    ),
+
     # ---------- Claude 系列 ----------
     "claude-sonnet-4-5-20250929": ModelProfile(
         name="Claude Sonnet 4.5",
@@ -280,6 +320,7 @@ def _agent_type_to_prompt_family(agent_type: str) -> str:
         "qwen3vl":     "qwen3vl",
         "gpt53codex":  "openai",
         "gemini3flash": "gemini",
+        "kimi":        "kimi",
         "closed":      "openai",
     }.get(agent_type, "openai")
 
@@ -419,6 +460,25 @@ def get_profile(model_name: str) -> ModelProfile:
                 "history_n": 4,
                 "enable_thinking": "thinking" in lower,
                 "thinking_budget": 32768,
+            },
+        )
+    if "kimi" in lower or "moonshot" in lower:
+        return ModelProfile(
+            name=model_name,
+            model_id=model_name,
+            prompt_family="kimi",
+            coordinate_system=CoordinateSystem.SCREEN_PIXEL,
+            max_tokens=4096,
+            temperature=1.0,
+            agent_type="kimi",
+            extra={
+                "max_image_history_length": 8 if ("2.6" in lower or "k2.6" in lower) else 3,
+                "coordinate_type": "relative",
+                "thinking": True,
+                "platform": "ubuntu",
+                "top_p": 0.95,
+                "screen_size": (1920, 1080),
+                "max_steps": 150,
             },
         )
     if "gemini" in lower:
