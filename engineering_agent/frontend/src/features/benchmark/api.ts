@@ -9,25 +9,61 @@ import type { ModelProfileInfo, RunTaskEvent, RunTaskRequest } from './types';
 
 export const DEFAULT_AGENT_URL = 'http://127.0.0.1:8326';
 
+const FALLBACK_AGENT_BASES = [
+  'http://127.0.0.1:8326',
+  'http://localhost:8326',
+  'http://127.0.0.1:18326',
+  'http://localhost:18326',
+];
+
 function agentBase(): string {
   // Allow overriding via an env-var-style global in case devs run the API
   // on a different port. Falls back to the default.
   const fromWindow =
     typeof window !== 'undefined' && (window as any).__OSWORLD_AGENT_URL__;
-  return (fromWindow as string) || DEFAULT_AGENT_URL;
+  const fromVite = (import.meta as any)?.env?.VITE_AGENT_URL as string | undefined;
+  return (fromWindow as string) || fromVite || DEFAULT_AGENT_URL;
+}
+
+function agentBases(): string[] {
+  const primary = agentBase();
+  const all = [primary, ...FALLBACK_AGENT_BASES];
+  return Array.from(new Set(all));
 }
 
 export async function fetchModelProfiles(): Promise<Record<string, ModelProfileInfo>> {
-  const r = await fetch(`${agentBase()}/models`);
-  if (!r.ok) throw new Error(`GET /models failed: ${r.status}`);
-  const data = await r.json();
-  return data.profiles || {};
+  const errors: string[] = [];
+  for (const base of agentBases()) {
+    try {
+      const r = await fetch(`${base}/models`);
+      if (!r.ok) {
+        errors.push(`GET ${base}/models failed: ${r.status}`);
+        continue;
+      }
+      const data = await r.json();
+      return data.profiles || {};
+    } catch (e: any) {
+      errors.push(`GET ${base}/models failed: ${e?.message || String(e)}`);
+    }
+  }
+  throw new Error(errors.length > 0 ? errors.join(' | ') : 'GET /models failed: unknown error');
 }
 
 export async function fetchAgentHealth(): Promise<{ status: string; service: string }> {
-  const r = await fetch(`${agentBase()}/health`);
-  if (!r.ok) throw new Error(`GET /health failed: ${r.status}`);
-  return r.json();
+  const errors: string[] = [];
+  for (const base of agentBases()) {
+    try {
+      const r = await fetch(`${base}/health`);
+      if (!r.ok) {
+        errors.push(`GET ${base}/health failed: ${r.status}`);
+        continue;
+      }
+      return r.json();
+    } catch (e: any) {
+      errors.push(`GET ${base}/health failed: ${e?.message || String(e)}`);
+    }
+  }
+  throw new Error(errors.length > 0 ? errors.join(' | ') : 'GET /health failed: unknown error');
 }
 
 /**
@@ -41,15 +77,32 @@ export function runTaskStream(
   const ctrl = new AbortController();
 
   const done = (async () => {
-    const resp = await fetch(`${agentBase()}/run_task`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(req),
-      signal: ctrl.signal,
-    });
-    if (!resp.ok || !resp.body) {
-      const text = await resp.text().catch(() => '');
-      throw new Error(`POST /run_task failed: ${resp.status} ${text}`);
+    let resp: Response | null = null;
+    let finalUrl = '';
+    let lastError = '';
+    for (const base of agentBases()) {
+      finalUrl = `${base}/run_task`;
+      try {
+        const candidate = await fetch(finalUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(req),
+          signal: ctrl.signal,
+        });
+        if (!candidate.ok || !candidate.body) {
+          const text = await candidate.text().catch(() => '');
+          lastError = `POST ${finalUrl} failed: ${candidate.status} ${text}`;
+          continue;
+        }
+        resp = candidate;
+        break;
+      } catch (e: any) {
+        if (e?.name === 'AbortError') throw e;
+        lastError = `POST ${finalUrl} failed: ${e?.message || String(e)}`;
+      }
+    }
+    if (!resp || !resp.body) {
+      throw new Error(lastError || `POST ${finalUrl} failed: unknown error`);
     }
 
     const reader = resp.body.getReader();
