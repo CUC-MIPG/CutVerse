@@ -410,6 +410,19 @@ def make_app():
         api_key: Optional[str] = None
         base_url: Optional[str] = None
 
+    # NOTE:
+    # This module enables `from __future__ import annotations`, so endpoint
+    # parameter annotations are stored as strings. FastAPI resolves them via
+    # module globals; classes defined inside `make_app()` are otherwise not
+    # resolvable and can be misinterpreted as query params (e.g. `req`).
+    globals().update(
+        {
+            "VMSpecModel": VMSpecModel,
+            "RunTaskRequest": RunTaskRequest,
+            "PredictStepRequest": PredictStepRequest,
+        }
+    )
+
     @app.get("/health")
     async def health() -> Dict[str, Any]:
         return {"status": "ok", "service": "osworld-bench-win/agent"}
@@ -428,6 +441,13 @@ def make_app():
         local_engine_port: int = 8324
         wait_for_local_engine_seconds: int = 90
         auto_start: bool = True
+
+    globals().update(
+        {
+            "_VmRestoreBody": _VmRestoreBody,
+            "_VmPrepareBody": _VmPrepareBody,
+        }
+    )
 
     @app.get("/vm/{vm_name}/snapshots")
     async def vm_snapshots(vm_name: str) -> Dict[str, Any]:

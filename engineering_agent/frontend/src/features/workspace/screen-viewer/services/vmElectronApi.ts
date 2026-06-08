@@ -97,7 +97,15 @@ export async function getVmStatus(vmName: string): Promise<string> {
   if (!window.electron?.getVmStatus) {
     throw new Error('getVmStatus not available');
   }
-  return window.electron.getVmStatus(vmName);
+  const response = await window.electron.getVmStatus(vmName);
+  const payload = response as any;
+  if (payload && typeof payload === 'object' && 'success' in payload) {
+    if (!payload.success) {
+      throw new Error(payload.error || 'getVmStatus failed');
+    }
+    return String(payload.state || '');
+  }
+  return String(payload || '');
 }
 
 export async function startVm(vmName: string): Promise<void> {
@@ -105,7 +113,11 @@ export async function startVm(vmName: string): Promise<void> {
   if (!window.electron?.startVm) {
     throw new Error('startVm not available');
   }
-  return window.electron.startVm(vmName);
+  const response = await window.electron.startVm(vmName);
+  const payload = response as any;
+  if (payload && typeof payload === 'object' && 'success' in payload && !payload.success) {
+    throw new Error(payload.error || 'startVm failed');
+  }
 }
 
 export async function getVmIp(vmName: string): Promise<string> {
@@ -113,7 +125,15 @@ export async function getVmIp(vmName: string): Promise<string> {
   if (!window.electron?.getVmIp) {
     throw new Error('getVmIp not available');
   }
-  return window.electron.getVmIp(vmName);
+  const response = await window.electron.getVmIp(vmName);
+  const payload = response as any;
+  if (payload && typeof payload === 'object' && 'success' in payload) {
+    if (!payload.success) {
+      throw new Error(payload.error || 'getVmIp failed');
+    }
+    return String(payload.ip || '');
+  }
+  return String(payload || '');
 }
 
 export async function stopVm(vmName: string): Promise<void> {
@@ -121,7 +141,11 @@ export async function stopVm(vmName: string): Promise<void> {
   if (!window.electron?.stopVm) {
     throw new Error('stopVm not available');
   }
-  return window.electron.stopVm(vmName);
+  const response = await window.electron.stopVm(vmName);
+  const payload = response as any;
+  if (payload && typeof payload === 'object' && 'success' in payload && !payload.success) {
+    throw new Error(payload.error || 'stopVm failed');
+  }
 }
 
 export async function deleteVm(vmName: string): Promise<void> {
@@ -129,7 +153,11 @@ export async function deleteVm(vmName: string): Promise<void> {
   if (!window.electron?.deleteVm) {
     throw new Error('deleteVm not available');
   }
-  return window.electron.deleteVm(vmName);
+  const response = await window.electron.deleteVm(vmName);
+  const payload = response as any;
+  if (payload && typeof payload === 'object' && 'success' in payload && !payload.success) {
+    throw new Error(payload.error || 'deleteVm failed');
+  }
 }
 
 export async function vmSelectExportDir(): Promise<{ path: string | null; canceled: boolean }> {
@@ -162,7 +190,19 @@ export async function ensureVmVnc(args: {
   if (!window.electron?.ensureVmVnc) {
     throw new Error('ensureVmVnc not available');
   }
-  return window.electron.ensureVmVnc(args);
+  const response = await window.electron.ensureVmVnc(args);
+  const payload = response as any;
+  if (payload && typeof payload === 'object' && 'success' in payload) {
+    if (!payload.success) {
+      throw new Error(payload.error || 'ensureVmVnc failed');
+    }
+    return {
+      vmName: String(payload.vmName || args.vmName),
+      installed: !!payload.installed,
+      alreadyInstalled: !!payload.alreadyInstalled,
+    };
+  }
+  return payload as EnsureVmVncResult;
 }
 
 export async function fixHyperVPermission(): Promise<void> {
@@ -220,7 +260,16 @@ export async function vmCheckEnvironment(installDir?: string): Promise<Environme
   if (!window.electron?.vmCheckEnvironment) {
     throw new Error('vmCheckEnvironment not available');
   }
-  return window.electron.vmCheckEnvironment(installDir);
+  const response = await window.electron.vmCheckEnvironment(installDir);
+  if (response && typeof response === 'object' && 'success' in response) {
+    if (!response.success) {
+      throw new Error(response.error || 'vmCheckEnvironment failed');
+    }
+    if (response.data) {
+      return response.data as EnvironmentCheckResult;
+    }
+  }
+  return response as EnvironmentCheckResult;
 }
 
 export async function vmEnableHyperV(): Promise<{ success: boolean; needsReboot: boolean }> {
@@ -347,5 +396,3 @@ export async function vmShareGetVmPath(projectName: string): Promise<string> {
   }
   return window.electron.vmShareGetVmPath(projectName);
 }
-
-

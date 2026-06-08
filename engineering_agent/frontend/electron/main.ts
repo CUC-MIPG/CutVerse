@@ -14,6 +14,22 @@ import { getComputerPoolManager } from './services/computerPoolManager';
 
 const execAsync = promisify(exec);
 const TIGHT_VNC_INSTALLER_FILENAME = 'tightvnc-2.8.85-gpl-setup-64bit.msi';
+const DEFAULT_VNC_PROXY_PORT = 16080;
+let vncProxyInitialized = false;
+
+function ensureVncProxyRunning() {
+  if (vncProxyInitialized) return;
+  vncProxyInitialized = true;
+
+  vncProxy.on('listening', ({ port }) => {
+    console.log(`[VNC proxy] listening on ws://127.0.0.1:${port}`);
+  });
+  vncProxy.on('error', (err: Error) => {
+    console.error('[VNC proxy] error:', err.message);
+  });
+
+  vncProxy.start({ listenPort: DEFAULT_VNC_PROXY_PORT });
+}
 
 // ==================== 全局异常安全网 ====================
 // 捕获未处理的异常和 Promise 拒绝，避免弹出错误对话框导致应用看似崩溃
@@ -62,6 +78,7 @@ const saveConfig = (newConfig: any) => {
 };
 
 function createWindow() {
+  ensureVncProxyRunning();
   // 获取主屏幕尺寸
   const primaryDisplay = screen.getPrimaryDisplay();
   
@@ -94,8 +111,9 @@ function createWindow() {
   
   // 打包后 __dirname = app.asar/dist/main/electron
   // 需要往上 2 级到 dist，再进入 renderer
+  const devRendererUrl = process.env.ELECTRON_RENDERER_URL || 'http://127.0.0.1:3000';
   const url = isDev
-    ? 'http://localhost:3000'
+    ? devRendererUrl
     : `file://${path.join(__dirname, '../../renderer/index.html')}`; // dist/main/electron -> dist/renderer
 
   console.log(`[Main] Loading URL: ${url}`);
@@ -408,19 +426,63 @@ function createWindow() {
       throw new Error(`Virtual machine "${normalizeVmNameInput(vmName)}" not found.`);
     }
 
-    const installerPath = getTightVncInstallerPath();
-    if (!installerPath) {
-      throw new Error(
-        `TightVNC installer not found (${TIGHT_VNC_INSTALLER_FILENAME}). Please restore installer in frontend/resources/bin.`
-      );
-    }
-
     const escapedVmName = escapePsSingleQuoted(resolvedVmName);
     const escapedUsername = escapePsSingleQuoted(username || 'useit');
     const escapedPassword = escapePsSingleQuoted(password || '12345678');
-    const escapedInstallerPath = escapePsSingleQuoted(installerPath);
+    const installerPath = getTightVncInstallerPath();
 
-    const psScript = [
+    // Phase 1: if VNC service already exists in VM, just ensure it's running.
+    const ensureExistingScript = [
+      "$ErrorActionPreference = 'Stop'",
+      `$vmName = '${escapedVmName}'`,
+      `$username = '${escapedUsername}'`,
+      `$password = '${escapedPassword}'`,
+      "$secPassword = ConvertTo-SecureString $password -AsPlainText -Force",
+      "$cred = New-Object System.Management.Automation.PSCredential ($username, $secPassword)",
+      "$session = New-PSSession -VMName $vmName -Credential $cred -ErrorAction Stop",
+      "try {",
+      "  $serviceExists = Invoke-Command -Session $session -ScriptBlock {",
+      "    $svc = Get-Service -Name 'tvnserver' -ErrorAction SilentlyContinue",
+      "    if ($svc) {",
+      "      Set-Service -Name 'tvnserver' -StartupType Automatic -ErrorAction SilentlyContinue",
+      "      if ($svc.Status -ne 'Running') { Start-Service -Name 'tvnserver' -ErrorAction SilentlyContinue }",
+      "      New-NetFirewallRule -DisplayName 'TightVNC Server' -Direction Inbound -LocalPort 5900 -Protocol TCP -Action Allow -ErrorAction SilentlyContinue | Out-Null",
+      "      return $true",
+      "    }",
+      "    return $false",
+      "  }",
+      "  if ($serviceExists) {",
+      "    Write-Output 'vnc_status:already_installed'",
+      "    return",
+      "  }",
+      "  Write-Output 'vnc_status:missing_service'",
+      "} finally {",
+      "  if ($session) { Remove-PSSession -Session $session -ErrorAction SilentlyContinue }",
+      "}",
+    ].join('\n');
+
+    let encoded = Buffer.from(ensureExistingScript, 'utf16le').toString('base64');
+    let { stdout, stderr } = await execAsync(`powershell -NoProfile -EncodedCommand ${encoded}`);
+    if (stderr && !stdout.trim()) {
+      throw new Error(stderr.trim());
+    }
+
+    const output = stdout.trim().toLowerCase();
+    const alreadyInstalled = output.includes('vnc_status:already_installed');
+    if (alreadyInstalled) {
+      return { vmName: resolvedVmName, installed: false, alreadyInstalled: true };
+    }
+
+    // Phase 2: VNC not installed in VM -> require installer and perform install.
+    if (!installerPath) {
+      throw new Error(
+        `TightVNC not installed in VM "${resolvedVmName}" and installer not found (${TIGHT_VNC_INSTALLER_FILENAME}). ` +
+          `Please restore installer in frontend/resources/bin.`
+      );
+    }
+
+    const escapedInstallerPath = escapePsSingleQuoted(installerPath);
+    const installScript = [
       "$ErrorActionPreference = 'Stop'",
       `$vmName = '${escapedVmName}'`,
       `$username = '${escapedUsername}'`,
@@ -431,19 +493,6 @@ function createWindow() {
       "$cred = New-Object System.Management.Automation.PSCredential ($username, $secPassword)",
       "$session = New-PSSession -VMName $vmName -Credential $cred -ErrorAction Stop",
       "try {",
-      "  $serviceExists = Invoke-Command -Session $session -ScriptBlock {",
-      "    $svc = Get-Service -Name 'tvnserver' -ErrorAction SilentlyContinue",
-      "    if ($svc) {",
-      "      Set-Service -Name 'tvnserver' -StartupType Automatic -ErrorAction SilentlyContinue",
-      "      if ($svc.Status -ne 'Running') { Start-Service -Name 'tvnserver' -ErrorAction SilentlyContinue }",
-      "      return $true",
-      "    }",
-      "    return $false",
-      "  }",
-      "  if ($serviceExists) {",
-      "    Write-Output 'vnc_status:already_installed'",
-      "    return",
-      "  }",
       "  Invoke-Command -Session $session -ScriptBlock {",
       "    New-Item -Path 'C:\\UseIt\\setup' -ItemType Directory -Force | Out-Null",
       "  }",
@@ -459,27 +508,25 @@ function createWindow() {
       "    Set-Service -Name 'tvnserver' -StartupType Automatic -ErrorAction SilentlyContinue",
       "    if ($svc.Status -ne 'Running') { Start-Service -Name 'tvnserver' -ErrorAction SilentlyContinue }",
       "    New-NetFirewallRule -DisplayName 'TightVNC Server' -Direction Inbound -LocalPort 5900 -Protocol TCP -Action Allow -ErrorAction SilentlyContinue | Out-Null",
+      "    Write-Output 'vnc_status:installed'",
       "  }",
-      "  Write-Output 'vnc_status:installed'",
       "} finally {",
       "  if ($session) { Remove-PSSession -Session $session -ErrorAction SilentlyContinue }",
       "}",
     ].join('\n');
 
-    const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
-    const { stdout, stderr } = await execAsync(`powershell -NoProfile -EncodedCommand ${encoded}`);
+    encoded = Buffer.from(installScript, 'utf16le').toString('base64');
+    ({ stdout, stderr } = await execAsync(`powershell -NoProfile -EncodedCommand ${encoded}`));
     if (stderr && !stdout.trim()) {
       throw new Error(stderr.trim());
     }
 
-    const output = stdout.trim().toLowerCase();
-    const alreadyInstalled = output.includes('vnc_status:already_installed');
-    const installed = output.includes('vnc_status:installed');
-    if (!alreadyInstalled && !installed) {
-      throw new Error(`Failed to ensure TightVNC in VM "${resolvedVmName}"`);
+    const installOutput = stdout.trim().toLowerCase();
+    if (!installOutput.includes('vnc_status:installed')) {
+      throw new Error(`Failed to install TightVNC in VM "${resolvedVmName}"`);
     }
 
-    return { vmName: resolvedVmName, installed, alreadyInstalled };
+    return { vmName: resolvedVmName, installed: true, alreadyInstalled: false };
   };
 
   // 获取 VM 状态
@@ -1141,7 +1188,7 @@ $requestedVmName = '${escapedRequestedVmName}'
 $vmName = $null
 $restoreMode = 'unknown'
 $targetVmName = if ($requestedVmName) { $requestedVmName } else { (Split-Path -Leaf $folderPath) }
-if (-not $targetVmName) { $targetVmName = 'UseIt-Dev-VM' }
+if (-not $targetVmName) { $targetVmName = 'UseIt-Dev-VM-14' }
 if ($requestedVmName) {
   $existing = Get-VM -Name $requestedVmName -ErrorAction SilentlyContinue
   if ($existing) {
@@ -1673,7 +1720,10 @@ app.on('before-quit', (e) => {
   if (__stoppingServices) return;
   __stoppingServices = true;
   e.preventDefault();
-  Promise.allSettled([stopLocalEngine()])
+  Promise.allSettled([
+    stopLocalEngine(),
+    Promise.resolve().then(() => vncProxy.stop()),
+  ])
     .then((results) => {
       const rejected = results.filter(
         (r): r is PromiseRejectedResult => r.status === 'rejected',

@@ -45,6 +45,9 @@ draft/*
 *.png
 *.json
 *.txt
+!frontend/package.json
+!frontend/tsconfig.json
+!frontend/electron/tsconfig.json
 
 # Project Specific / Ignored Modules
 useit_agent/

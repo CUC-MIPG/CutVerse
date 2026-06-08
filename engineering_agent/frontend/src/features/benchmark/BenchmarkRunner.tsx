@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+﻿import React, { useCallback, useRef, useState } from 'react';
 import ScreenViewer from '@/features/workspace/screen-viewer/ScreenViewer';
 import { ModelSelector, type ModelSelectorValue } from './ModelSelector';
 import { TaskInput } from './TaskInput';
@@ -12,8 +12,19 @@ import type {
   StepRecord,
 } from './types';
 
+async function resolveVmComputerUrl(vmName: string, fallback: string): Promise<string> {
+  if (!window.electron?.computerPoolGetLocalEngineUrl || !vmName) return fallback;
+  const response = await window.electron.computerPoolGetLocalEngineUrl(vmName);
+  const payload = response as any;
+  if (payload && typeof payload === 'object' && 'success' in payload) {
+    if (!payload.success || !payload.url) return fallback;
+    return String(payload.url);
+  }
+  return String(payload || fallback);
+}
+
 const DEFAULT_MODEL: ModelSelectorValue = {
-  model: 'claude-4.6-opus[benchmark]',
+  model: 'gpt-5.3-codex[benchmark]',
   apiKey: '',
   baseUrl: '',
   computerUrl: 'http://127.0.0.1:8324',
@@ -129,7 +140,7 @@ export function BenchmarkRunner() {
     setAgentCompleted(false);
     setEvaluation(null);
     setErrorMessage(null);
-    setVmStatus(vm.enabled ? '[init] Preparing VM…' : '');
+    setVmStatus(vm.enabled ? '[init] Preparing VM...' : '');
 
     const ctrl = runTaskStream(
       {
@@ -137,7 +148,7 @@ export function BenchmarkRunner() {
         model: model.model,
         api_key: model.apiKey || undefined,
         base_url: model.baseUrl || undefined,
-        computer_url: model.computerUrl || 'http://127.0.0.1:8324',
+        computer_url: vm.enabled ? await resolveVmComputerUrl(vm.vmName, model.computerUrl || 'http://127.0.0.1:8324') : (model.computerUrl || 'http://127.0.0.1:8324'),
         max_steps: model.maxSteps,
         vm: vm.enabled
           ? {
@@ -174,7 +185,7 @@ export function BenchmarkRunner() {
 
   return (
     <div className="flex flex-col md:flex-row h-screen w-screen bg-black/5">
-      {/* Left: VNC viewer — when VM control is enabled, hand it the
+      {/* Left: VNC viewer 鈥?when VM control is enabled, hand it the
           chosen VM name so the auto-connect hook (useLocalVmAutoConnect)
           kicks in without manual fiddling. */}
       <div className="flex-1 min-h-0 md:min-w-0 md:basis-2/3 border-r border-black/10 bg-black">

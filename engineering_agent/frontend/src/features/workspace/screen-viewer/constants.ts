@@ -1,6 +1,6 @@
 import type { AutoConnectStep, ScreenConfig } from './types';
 
-export const DEFAULT_VM_NAME = 'UseIt-Dev-VM';
+export const DEFAULT_VM_NAME = 'UseIt-Dev-VM-14';
 
 export const DEFAULT_SCREEN_CONFIG: ScreenConfig = {
   vmName: DEFAULT_VM_NAME,
@@ -23,5 +23,4 @@ export const STEP_LABELS: Record<AutoConnectStep, string> = {
   connected: 'Connected',
   error: 'Connection failed',
 };
-
 

@@ -257,7 +257,8 @@ class DeviceAction:
 
         处理 keys 字符串拆分、path 解析等。
         """
-        action_type = parse_action_type(d.get("action_type", ""))
+        raw_action_type = d.get("action_type", d.get("type", ""))
+        action_type = parse_action_type(str(raw_action_type))
         if action_type is None:
             action_type = ActionType.STOP
 

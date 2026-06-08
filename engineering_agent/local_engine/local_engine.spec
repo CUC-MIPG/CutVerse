@@ -16,7 +16,7 @@ hiddenimports += collect_submodules('api_routes')
 
 
 a = Analysis(
-    ['E:\\Workspace\\useit_studio\\local_engine\\main.py'],
+    ['D:\\cut_verse_codebase-main\\osworld-bench-win\\engineering_agent\\local_engine\\main.py'],
     pathex=[],
     binaries=[],
     datas=[],

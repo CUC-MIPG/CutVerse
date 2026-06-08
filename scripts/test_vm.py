@@ -283,9 +283,17 @@ async def _main_async(args: argparse.Namespace) -> int:
     out_dir = args.output
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    direct_probe_mode = bool(args.computer_url)
+    vm_display = (
+        args.vm_name
+        if args.vm_name
+        else "(none — direct probe mode)" if direct_probe_mode else "(none)"
+    )
+
     print(f"{_GREY}=== VM setup smoke test ==={_RESET}")
-    print(f"  vm:        {args.vm_name or '(none — using --computer-url)'}")
+    print(f"  vm:        {vm_display}")
     print(f"  snapshot:  {args.vm_snapshot or '(none — will not revert)'}")
+    print(f"  computer_url: {args.computer_url or '(none)'}")
     print(f"  port:      {args.vm_engine_port}")
     print(f"  wait:      {args.vm_wait_seconds}s")
     print(f"  output:    {out_dir}")
@@ -300,7 +308,9 @@ async def _main_async(args: argparse.Namespace) -> int:
     else:
         if not args.vm_name:
             print(
-                "error: --vm-name (or BENCH_VM_NAME) is required unless --computer-url is set.",
+                "error: missing target. Provide either:\n"
+                "  1) --vm-name <Hyper-V VM name>  (or BENCH_VM_NAME in .env), or\n"
+                "  2) --computer-url http://<vm-ip>:8324",
                 file=sys.stderr,
             )
             return 2

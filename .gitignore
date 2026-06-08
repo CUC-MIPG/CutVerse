@@ -3,12 +3,18 @@
 __pycache__
 .pytest_cache
 .cache
+.uv-cache/
+.backup/
 .ipynb_checkpoints
 tmp/
 .DS_Store
 .env
 .env.local
 runs/
+task_plan.md
+findings.md
+progress.md
+osworld_bench_win.egg-info/
 
 showui*/
 demo/
@@ -36,6 +42,12 @@ draft/
 **/resources/services/
 **/resources/bin/
 **/release/
+engineering_agent/frontend/.dev-renderer-port
+engineering_agent/frontend/electron/**/*.broken
+engineering_agent/frontend/src/types/*.js
+engineering_agent/frontend/src/types/*.js.map
+engineering_agent/local_engine/.dist/
+engineering_agent/local_engine/debug_screenshots/
 
 # Python
 **/__pycache__/
@@ -74,6 +86,10 @@ draft/*
 *.png
 *.json
 *.txt
+!config/llm_config.json
+!engineering_agent/frontend/package.json
+!engineering_agent/frontend/tsconfig.json
+!engineering_agent/frontend/electron/tsconfig.json
 
 # Project Specific / Ignored Modules
 useit_agent/
@@ -136,6 +152,10 @@ draft/*
 *.png
 *.json
 *.txt
+!config/llm_config.json
+!engineering_agent/frontend/package.json
+!engineering_agent/frontend/tsconfig.json
+!engineering_agent/frontend/electron/tsconfig.json
 
 # Project Specific / Ignored Modules
 useit_agent/
@@ -221,4 +241,3 @@ config/api_keys.json
 # Jupyter Notebooks 检查点
 # -----------------------------------------------------------------------------
 .ipynb_checkpoints/
-

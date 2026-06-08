@@ -60,7 +60,7 @@ export function VmInstallPanel({ onInstallComplete, onCancel, vmName, onVmNameCh
     hyperVEnabled: boolean;
     freeSpaceGB: number;
   } | null>(null);
-  const effectiveVmName = vmName || 'UseIt-Dev-VM';
+  const effectiveVmName = vmName || 'UseIt-Dev-VM-14';
 
   useEffect(() => {
     const checkEnv = async () => {

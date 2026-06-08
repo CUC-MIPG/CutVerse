@@ -108,12 +108,11 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["AI_Run", "."]
-include = ["useit_ai_run*", "agent*"]
+include = ["useit_ai_run*", "agent*", "scripts*"]
 exclude = [
   "engineering_agent*",
   "AI_Run.config*",
   "AI_Run.useit_ai_run.node_handler.functional_nodes.computer_use.gui_v3.benchmark.mm_agent.anthropic.tools.tests*",
-  "scripts*",
   "tests*",
 ]
 
@@ -122,14 +121,15 @@ exclude = [
 # ---------------------------------------------------------------------------
 
 [tool.uv]
-dev-dependencies = [
+[tool.uv.sources]
+# (no overrides yet — extend if you need a custom git/index URL for any dep)
+
+[dependency-groups]
+dev = [
   "pytest>=8.0",
   "pytest-asyncio>=0.23",
   "ruff>=0.5",
 ]
-
-[tool.uv.sources]
-# (no overrides yet — extend if you need a custom git/index URL for any dep)
 
 # ---------------------------------------------------------------------------
 # Tooling

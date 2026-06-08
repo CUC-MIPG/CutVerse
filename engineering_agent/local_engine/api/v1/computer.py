@@ -184,15 +184,19 @@ async def get_screen_info() -> Dict[str, Any]:
         }
     """
     result = ScreenHandler.get_screen_size()
-    
+
     if not result.get("success"):
         error = result.get("error", "Unknown error")
         logger.error(f"[Computer API] get_screen_info failed: {error}")
-        raise HTTPException(status_code=500, detail=f"Failed to get screen info: {error}")
-    
+        return {
+            "success": False,
+            "error": f"Failed to get screen info: {error}",
+            "data": {},
+        }
+
     size = result["size"]
     physical = result["physical_size"]
-    
+
     return {
         "success": True,
         "data": {
@@ -202,8 +206,10 @@ async def get_screen_info() -> Dict[str, Any]:
             "scale_percent": result["scale_percent"],
             "physical_width": physical["width"],
             "physical_height": physical["height"],
-            "coordinate_system": "logical"
-        }
+            "coordinate_system": "logical",
+            "capture_source": result.get("capture_source"),
+            "capture_error": result.get("capture_error"),
+        },
     }
 
 

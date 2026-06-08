@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ConnectionTopBar } from './components/ConnectionTopBar';
 import { EmptyStatePanel } from './components/EmptyStatePanel';
 import { ShutdownModal } from './components/ShutdownModal';
@@ -38,6 +38,7 @@ export default function ScreenViewer({
   // 当前版本仅支持 Local VM；保留 connectionType 相关代码以便未来恢复 remote
   const [connectionType, setConnectionType] = useState<ConnectionType>('local');
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const bootstrappingVmNameRef = useRef(false);
   const [config, setConfig] = useState<ScreenConfig>(() => ({
     ...DEFAULT_SCREEN_CONFIG,
     vmName: initialVmName || DEFAULT_VM_NAME,
@@ -47,6 +48,90 @@ export default function ScreenViewer({
   useEffect(() => {
     if (!initialVmName) return;
     setConfig(prev => (prev.vmName === initialVmName ? prev : { ...prev, vmName: initialVmName }));
+  }, [initialVmName]);
+
+  // If caller did not provide vmName, bootstrap it from ~/.useit/computers:
+  // 1) prefer last-used computer's vmName
+  // 2) fallback to first VM entry in computer pool
+  useEffect(() => {
+    if (initialVmName || !window.electron) return;
+    if (bootstrappingVmNameRef.current) return;
+
+    let cancelled = false;
+    bootstrappingVmNameRef.current = true;
+
+    const unwrapSuccess = <T,>(value: any): T | null => {
+      if (!value) return null;
+      if (typeof value === 'object' && 'success' in value) {
+        if ((value as any).success === false) return null;
+      }
+      return value as T;
+    };
+
+    const pickVmNameFromComputer = (computer: any): string | null => {
+      if (!computer || computer.type !== 'vm') return null;
+      const vm = String(computer.vmName || '').trim();
+      return vm || null;
+    };
+
+    const pickVmNameFromPool = (poolLike: any): string | null => {
+      if (!poolLike) return null;
+      const computers = Array.isArray(poolLike?.computers)
+        ? poolLike.computers
+        : Array.isArray(poolLike)
+        ? poolLike
+        : [];
+      for (const c of computers) {
+        const vmName = pickVmNameFromComputer(c);
+        if (vmName) return vmName;
+      }
+      return null;
+    };
+
+    const bootstrapVmName = async () => {
+      try {
+        let resolvedVmName: string | null = null;
+
+        const lastUsedRaw = window.electron?.computerPoolGetLastUsed
+          ? await window.electron.computerPoolGetLastUsed()
+          : null;
+        const lastUsedPayload = unwrapSuccess<any>(lastUsedRaw);
+        const lastUsedComputerName =
+          typeof lastUsedPayload === 'string'
+            ? lastUsedPayload
+            : String(lastUsedPayload?.computer || '').trim();
+
+        if (lastUsedComputerName && window.electron?.computerPoolGetComputer) {
+          const computerRaw = await window.electron.computerPoolGetComputer(lastUsedComputerName);
+          const computerPayload = unwrapSuccess<any>(computerRaw);
+          const computer = computerPayload?.computer ?? computerPayload;
+          resolvedVmName = pickVmNameFromComputer(computer);
+        }
+
+        if (!resolvedVmName && window.electron?.computerPoolGet) {
+          const poolRaw = await window.electron.computerPoolGet();
+          const poolPayload = unwrapSuccess<any>(poolRaw);
+          const pool = poolPayload?.pool ?? poolPayload;
+          resolvedVmName = pickVmNameFromPool(pool);
+        }
+
+        if (!resolvedVmName || cancelled) return;
+
+        setConfig((prev) => {
+          // Do not override explicit user/caller choice.
+          if (prev.vmName && prev.vmName !== DEFAULT_VM_NAME) return prev;
+          return prev.vmName === resolvedVmName ? prev : { ...prev, vmName: resolvedVmName };
+        });
+      } catch {
+        // keep fallback default
+      }
+    };
+
+    void bootstrapVmName();
+
+    return () => {
+      cancelled = true;
+    };
   }, [initialVmName]);
 
   // 检查 Hyper-V 和 VM 环境
@@ -213,5 +298,3 @@ export default function ScreenViewer({
     </div>
   );
 }
-
-

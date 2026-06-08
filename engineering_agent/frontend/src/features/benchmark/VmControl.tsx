@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface VmControlValue {
   /** When true the agent will revert + start the VM before each task. */
@@ -21,8 +21,8 @@ interface Props {
 }
 
 export const DEFAULT_VM_CONTROL: VmControlValue = {
-  enabled: false,
-  vmName: 'UseIt-Dev-VM',
+  enabled: true,
+  vmName: 'UseIt-Dev-VM-14',
   snapshot: '',
   waitSeconds: 90,
   port: 8324,
@@ -32,6 +32,7 @@ export function VmControl({ value, onChange, disabled }: Props) {
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const bootstrappingVmNameRef = useRef(false);
 
   const patch = useCallback(
     (partial: Partial<VmControlValue>) => onChange({ ...value, ...partial }),
@@ -66,6 +67,87 @@ export function VmControl({ value, onChange, disabled }: Props) {
       setLoading(false);
     }
   }, [value.vmName, value.enabled, value.snapshot, patch]);
+
+  // If the user has not selected a VM explicitly, bootstrap the control
+  // from the computer pool so we do not keep falling back to the hardcoded
+  // legacy name.
+  useEffect(() => {
+    if (!value.enabled) return;
+    if (!window.electron) return;
+    if (value.vmName && value.vmName !== DEFAULT_VM_CONTROL.vmName) return;
+    if (bootstrappingVmNameRef.current) return;
+
+    let cancelled = false;
+    bootstrappingVmNameRef.current = true;
+
+    const unwrapSuccess = <T,>(input: any): T | null => {
+      if (!input) return null;
+      if (typeof input === 'object' && 'success' in input) {
+        if ((input as any).success === false) return null;
+        return ((input as any).data ?? input) as T;
+      }
+      return input as T;
+    };
+
+    const pickVmNameFromComputer = (computer: any): string | null => {
+      if (!computer || computer.type !== 'vm') return null;
+      const vm = String(computer.vmName || '').trim();
+      return vm || null;
+    };
+
+    const pickVmNameFromPool = (poolLike: any): string | null => {
+      const computers = Array.isArray(poolLike?.computers)
+        ? poolLike.computers
+        : Array.isArray(poolLike)
+        ? poolLike
+        : [];
+      for (const item of computers) {
+        const vmName = pickVmNameFromComputer(item);
+        if (vmName) return vmName;
+      }
+      return null;
+    };
+
+    const bootstrapVmName = async () => {
+      try {
+        let resolvedVmName: string | null = null;
+
+        const lastUsedRaw = window.electron.computerPoolGetLastUsed
+          ? await window.electron.computerPoolGetLastUsed()
+          : null;
+        const lastUsedPayload = unwrapSuccess<any>(lastUsedRaw);
+        const lastUsedComputerName =
+          typeof lastUsedPayload === 'string'
+            ? lastUsedPayload
+            : String(lastUsedPayload?.computer || '').trim();
+
+        if (lastUsedComputerName && window.electron.computerPoolGetComputer) {
+          const computerRaw = await window.electron.computerPoolGetComputer(lastUsedComputerName);
+          const computerPayload = unwrapSuccess<any>(computerRaw);
+          const computer = computerPayload?.computer ?? computerPayload;
+          resolvedVmName = pickVmNameFromComputer(computer);
+        }
+
+        if (!resolvedVmName && window.electron.computerPoolGet) {
+          const poolRaw = await window.electron.computerPoolGet();
+          const poolPayload = unwrapSuccess<any>(poolRaw);
+          const pool = poolPayload?.pool ?? poolPayload;
+          resolvedVmName = pickVmNameFromPool(pool);
+        }
+
+        if (!resolvedVmName || cancelled) return;
+        patch({ vmName: resolvedVmName });
+      } catch {
+        // Keep the legacy fallback if the pool is unavailable.
+      }
+    };
+
+    void bootstrapVmName();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [value.enabled, value.vmName, patch]);
 
   // Pull the snapshot list when the panel is first enabled or VM changes.
   useEffect(() => {

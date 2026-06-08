@@ -146,7 +146,10 @@ export class ServiceDeployer {
       return serviceDir;
     }
 
-    console.warn(`[ServiceDeployer] Service dir not found: ${serviceDir} or exe not found: ${exePath}`);
+    console.warn(
+      `[ServiceDeployer] Service dir not found: ${serviceDir} or exe not found: ${exePath}. ` +
+      `Build/deploy Local Engine first: uv run python engineering_agent/local_engine/build_scripts/build_nuitka.py --pyinstaller --deploy`
+    );
     return null;
   }
 
@@ -268,10 +271,14 @@ export class ServiceDeployer {
    * 从 PowerShell CLIXML 错误输出中提取关键错误信息
    */
   private extractPowerShellError(stderr: string): string {
-    // Try extracting VM Command Error from CLIXML
-    const vmErrorMatch = stderr.match(/VM Command Error:\s*([^_\r\n]+)/);
-    if (vmErrorMatch) {
-      return vmErrorMatch[1].trim();
+    const normalizedInput = stderr.replace(/_x000D__x000A_/g, ' ').replace(/\s+/g, ' ');
+
+    // Try extracting VM Command Error lines and keep the last meaningful one.
+    const vmMatches = Array.from(normalizedInput.matchAll(/VM Command Error:\s*([^<\r\n]+)/g))
+      .map((m) => m[1].trim())
+      .filter((line) => line && !line.startsWith('$_') && !line.includes('Write-Error'));
+    if (vmMatches.length > 0) {
+      return vmMatches[vmMatches.length - 1];
     }
 
     // Try extracting <S S="Error"> lines from CLIXML
@@ -282,11 +289,17 @@ export class ServiceDeployer {
       while ((match = regex.exec(stderr)) !== null) {
         let line = match[1]
           .replace(/_x000D__x000A_/g, '')
+          .replace(/&quot;/g, '"')
+          .replace(/&apos;/g, "'")
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&amp;/g, '&')
           .replace(/\s+/g, ' ')
           .trim();
         if (!line) continue;
         // Skip stack trace / metadata lines
         if (/^(At line:|[+~]|\s*CategoryInfo|\s*FullyQualifiedErrorId)/.test(line)) continue;
+        if (/Write-Error\s+"VM Command Error:\s*\$_"/i.test(line)) continue;
         // Strip cmdlet prefix ("Start-VM : "), Instance/VM IDs, and redundant detail
         line = line
           .replace(/^\S+-\S+\s*:\s*/, '')
@@ -295,6 +308,13 @@ export class ServiceDeployer {
           .replace(/\s{2,}/g, ' ')
           .trim();
         if (line) errorLines.push(line);
+      }
+      const vmLines = errorLines
+        .filter((l) => /VM Command Error:/i.test(l) && !/VM Command Error:\s*\$_/i.test(l))
+        .map((l) => l.replace(/^.*VM Command Error:\s*/i, '').trim())
+        .filter(Boolean);
+      if (vmLines.length > 0) {
+        return vmLines[vmLines.length - 1];
       }
       // Deduplicate: later lines often repeat the first error
       const seen = new Set<string>();
@@ -339,9 +359,15 @@ export class ServiceDeployer {
     if (debug) {
       console.log('[ServiceDeployer] Running PowerShell script:\n', script);
     }
-    const encodedCommand = Buffer.from(script, 'utf16le').toString('base64');
+    const wrappedScript = `
+      $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+      [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+      [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
+      ${script}
+    `;
+    const encodedCommand = Buffer.from(wrappedScript, 'utf16le').toString('base64');
     try {
-      const { stdout, stderr } = await execAsync(`powershell -EncodedCommand ${encodedCommand}`, {
+      const { stdout, stderr } = await execAsync(`powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ${encodedCommand}`, {
         maxBuffer: 10 * 1024 * 1024, // 10MB buffer
       });
       if (debug) {
@@ -385,8 +411,9 @@ export class ServiceDeployer {
         } -ErrorAction Stop
         Write-Output $result
       } catch {
-        Write-Error "VM Command Error: $_"
-        throw
+        $msg = $_.Exception.Message
+        if (-not $msg) { $msg = "$_" }
+        throw "VM Command Error: $msg"
       }
     `;
     return this.runPowerShell(script, debug);
@@ -993,7 +1020,10 @@ export class ServiceDeployer {
       });
 
       if (!this.hasServiceFiles()) {
-        throw new Error('Service files not found, please build services first');
+        throw new Error(
+          'Service files not found. Build/deploy Local Engine first: ' +
+          'uv run python engineering_agent/local_engine/build_scripts/build_nuitka.py --pyinstaller --deploy'
+        );
       }
 
       // Step 2: 检查 VM 状态
@@ -1508,5 +1538,3 @@ export class ServiceDeployer {
 
 // 单例导出
 export const serviceDeployer = new ServiceDeployer();
-
-

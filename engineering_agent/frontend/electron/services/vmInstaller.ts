@@ -48,7 +48,7 @@ export interface EnvironmentCheckResult {
 
 // 默认配置
 const DEFAULT_CONFIG: Partial<VmInstallConfig> = {
-  vmName: 'UseIt-Dev-VM',
+  vmName: 'UseIt-Dev-VM-14',
   installDir: 'C:\\VMs',
   memorySizeGB: 4,  // 降低默认内存，避免资源不足
   cpuCount: 4,
@@ -1123,4 +1123,3 @@ try {
 
 // 单例导出
 export const vmInstaller = new VmInstaller();
-

@@ -47,7 +47,7 @@ export function useVncConnection({ config }: UseVncConnectionOptions) {
           // 如果还没连上就断开，尽快把错误抛出去（否则只能等超时，看起来像“卡住”）
           if (!resolved) {
             if (timeout) window.clearTimeout(timeout);
-            reject(new Error('VNC disconnected before handshake (check VM IP/port and VNC service)'));
+            reject(new Error('VNC disconnected before handshake (check VM IP/5900 and VNC service)'));
           }
         };
 
@@ -146,5 +146,4 @@ export function useVncConnection({ config }: UseVncConnectionOptions) {
     setResolution,
   };
 }
-
 
