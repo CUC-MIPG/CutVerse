@@ -183,6 +183,8 @@ class BenchmarkPlanner:
             from .mm_agent.kimi.kimi_planner import KimiBenchmarkPlanner
 
             extra = profile.extra or {}
+            final_api_key = api_key or extra.get("api_key") or None
+            final_base_url = base_url or extra.get("base_url") or None
 
             kimi_agent = KimiAgent(
                 model=profile.model_id,
@@ -199,6 +201,8 @@ class BenchmarkPlanner:
                 coordinate_type=extra.get("coordinate_type", "relative"),
                 password=extra.get("password", "osworld-public-evaluation"),
                 thinking=extra.get("thinking", True),
+                api_key=final_api_key,
+                base_url=final_base_url,
             )
             self._planner = KimiBenchmarkPlanner(
                 agent=kimi_agent,

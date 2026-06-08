@@ -258,6 +258,8 @@ class KimiAgent:
             coordinate_type: str = "relative", # The coordinate type: relative, absolute, qwen25
             password="osworld-public-evaluation", # The password for the ubuntu platform
             thinking: bool = True, # Whether to use thinking mode
+            api_key: Optional[str] = None,
+            base_url: Optional[str] = None,
             **kwargs
     ):
         assert coordinate_type in ["relative", "absolute", "qwen25"]
@@ -278,6 +280,10 @@ class KimiAgent:
         self.max_steps = max_steps
         self.password = password
         self.thinking = thinking
+        # Priority: UI-provided api_key > KIMI_API_KEY env
+        self._api_key = api_key or os.environ.get("KIMI_API_KEY")
+        # Priority: ctor base_url > KIMI_BASE_URL env > Moonshot CN endpoint
+        self._base_url = (base_url or os.environ.get("KIMI_BASE_URL") or "https://api.moonshot.cn/v1").rstrip("/")
 
         if self.thinking:
             self.system_prompt = SYSTEM_PROMPT_THINKING.replace("{password}", self.password)
@@ -380,12 +386,17 @@ class KimiAgent:
 
         while retry_count < max_retry:
             try:
+                effective_temperature = self.temperature if retry_count == 0 else max(0.2, self.temperature)
+                # Moonshot hosted Kimi K2.x currently requires temperature == 1.
+                if self.model.lower().startswith("kimi-k2"):
+                    effective_temperature = 1
+
                 response = self.call_llm({
                     "model": self.model,
                     "messages": messages,
                     "max_tokens": self.max_tokens,
                     "top_p": self.top_p,
-                    "temperature": self.temperature if retry_count==0 else max(0.2, self.temperature)
+                    "temperature": effective_temperature
                 }, self.model)
 
                 logger.info(f"Model Output: \n{response}")
@@ -428,14 +439,19 @@ class KimiAgent:
     
     def call_llm(self, payload, model):
         """Call the LLM API"""
+        if not self._api_key:
+            raise ValueError(
+                "Kimi API key is required. Set UI 'API key (optional)' or KIMI_API_KEY environment variable."
+            )
+
         headers = {
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {os.environ['KIMI_API_KEY']}"
+            "Authorization": f"Bearer {self._api_key}"
         }
 
         for _ in range(20):
             response = httpx.post(
-                "https://api.moonshot.ai/v1/chat/completions",
+                f"{self._base_url}/chat/completions",
                 headers=headers,
                 json=payload,
                 timeout=1200,
@@ -444,6 +460,9 @@ class KimiAgent:
 
             if response.status_code != 200:
                 logger.error("Failed to call LLM: " + response.text)
+                # Request/auth errors are non-retriable; fail fast.
+                if 400 <= response.status_code < 500:
+                    raise ValueError(f"Kimi API {response.status_code}: {response.text}")
                 logger.error("Retrying...")
                 time.sleep(5)
             else:

@@ -1,4 +1,5 @@
 @echo off
+setlocal
 title Local Engine (Port 8324)
 echo ==========================================
 echo      Starting Local Engine
@@ -16,7 +17,17 @@ echo Stopping any process running on port 8324...
 for /f "tokens=5" %%a in ('netstat -aon ^| find ":8324" ^| find "LISTENING"') do taskkill /f /pid %%a >nul 2>&1
 echo.
 
-cd local_engine
-python main.py
-pause
+set "SCRIPT_DIR=%~dp0"
+for %%I in ("%SCRIPT_DIR%..\..") do set "REPO_ROOT=%%~fI"
+set "LOCAL_ENGINE_DIR=%REPO_ROOT%\engineering_agent\local_engine"
+set "UV_CACHE_DIR=%REPO_ROOT%\.uv-cache"
 
+if not exist "%LOCAL_ENGINE_DIR%\main.py" (
+  echo [ERROR] Local Engine main.py not found:
+  echo         "%LOCAL_ENGINE_DIR%\main.py"
+  exit /b 1
+)
+
+cd /d "%LOCAL_ENGINE_DIR%"
+uv run python main.py
+pause
