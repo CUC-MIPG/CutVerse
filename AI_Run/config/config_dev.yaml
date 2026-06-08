@@ -1,0 +1,38 @@
+# path config
+cache_folder: ".cache"
+log_folder: "logs"
+ootb_log_dir: "logs/ootb_logs"
+app_log_dir: "logs/server_logs"
+run_log_dir: "logs/useit_ai_run_logs"
+
+# graph database dir
+graph_database_dir: "/mnt/efs/data/useit/test_space/"
+
+# some persistent data dir
+session_cache_root_dir: "/mnt/efs/data/useit/ai_run_cache/task_session_progress"
+user_usage_cache_root_dir: "/mnt/efs/data/useit/ai_run_cache/user_usage"
+
+# agents config
+# llm_model: "gpt-4.1"  # "gpt-4.1-2025-04-14", "gpt-4o-2024-11-20", "gpt-4o"
+llm_model: "gpt-5"
+planner_screen_max_side_length: 1024
+os_name: "Windows"
+
+# gui parser
+ocr_mode: "googleocr"
+
+# coins api config (admin user needed)
+coins_api_url: "http://localhost:8888"
+coins_api_email: "daniel.gao@useit.im"
+coins_api_password: "wudimiji1"
+# coins rate
+coins_api_rate_multiplier: 1.5
+# todo: add workflow authors
+coins_api_agent_creator_id: "17fc7587-3c48-433b-96c4-fa9d7292cc87"
+
+# mcp config
+mcp_base_dir: "/mnt/efs/data/useit/users_workspace"
+mcp_server_url: "http://localhost:8080"
+
+# for frpc fallback, use the default
+frpc_json_path: "/home/ubuntu/workspace/gxw/useit_mcp_new/useit_mcp_test_dir/.useit/mcp_server_frp.json"

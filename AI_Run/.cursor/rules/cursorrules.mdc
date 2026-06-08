@@ -1,0 +1,41 @@
+---
+alwaysApply: true
+---
+# Best Practices
+
+This repository contains the code for the action generation part of the UseIt AI Run agent. It is a Flask server that provides endpoints for generating actions and progress according to a workflow graph. The actions include both GUI actions, tool calling actions (chat with LLM, MCP, web search, etc.) and external service actions. It also provides APIs for tracking usage and progress.
+
+## Project Structure & Module Organization
+- `app.py`: Flask server entrypoint (endpoints: `/generate_action`, `/generate_action_from_checkpoint`, progress and usage APIs).
+- `useit_ai_run/`: Core agent logic (planning, parsing, loop, history, utils).
+- `config/`: Runtime config (`config.yaml`) and API keys (`api_keys.json`).
+- `examples/`, `dev_tools/`, `Trace2Graph/`: Utilities, examples, and workflow tools.
+- `server_testing/`: Example graphs and integration test scripts.
+- `logs/`, `.cache/`: Generated at runtime for runs, progress, and assets.
+- Tests/scripts: `test_airun.py`, `test_airun_offline.py` (root) and in `server_testing/`.
+
+## Build, Test, and Development Commands
+- Setup environment: `python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`.
+- Run server (dev): `python app.py` (listens on `0.0.0.0:5000`).
+- Offline/integration tests (server running):
+  - `python test_airun.py --graph_dir <workflow_id> --screenshots_dir <dir> --port 5000`
+
+## Coding Style & Naming Conventions
+- Python 3, 4‑space indentation; follow PEP 8 with type hints where practical.
+- Modules: snake_case files; Classes: PascalCase; functions/vars: snake_case.
+- Keep functions cohesive; prefer small, testable units.
+- Logging: use `LoggerUtils` and write JSON/text logs to the current run folder.
+
+## Testing Guidelines
+- Primary tests are Python scripts that call HTTP endpoints; name new ones `test_*.py` and place in repo root or `server_testing/`.
+- Prefer deterministic inputs (fixed `workflow_id`, known `screenshots_dir`).
+- To validate progress/cost APIs, enable the flags in the provided scripts and inspect JSON saved in `logs/test_logs`.
+
+## Commit & Pull Request Guidelines
+- Commits: concise, imperative mood (e.g., “add usage tracking”, “fix checkpoint load”).
+- PRs: include purpose, summary of changes, how to run/verify, and any config/log paths touched. Link issues when applicable and add screenshots for UI/graph changes.
+
+## Security & Configuration Tips
+- Edit `config/config.yaml` to local paths if shared mounts are unavailable (e.g., set `graph_database_dir`, `session_cache_root_dir`).
+- Provide keys in `config/api_keys.json` with `OPENAI_API_KEY` and `GOOGLE_API_KEY` (loaded at startup). Avoid committing secrets.
+- Logs and caches may be large; avoid checking in `logs/` and `.cache/` (already ignored).

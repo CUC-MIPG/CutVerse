@@ -1,0 +1,18 @@
+# Add directories or file patterns to ignore during indexing (e.g. foo/ or *.csv)
+efs/
+database/
+logs/
+*.json
+*.log
+*.png
+*.pyc
+# *.md
+test_space/
+Trace2Graph/
+ai_run_cache/
+server_testing/
+examples/
+.cache/
+logs/
+ai_run_cache/
+dev_tools/

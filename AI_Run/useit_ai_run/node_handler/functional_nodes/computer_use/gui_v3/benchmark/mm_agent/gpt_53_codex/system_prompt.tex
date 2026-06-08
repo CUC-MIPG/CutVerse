@@ -1,0 +1,68 @@
+% System prompt for GPT-5.3-Codex agent
+% Used in: gpt_53_codex_agent.py (system_prompt variable in predict())
+% Model: gpt-5.3-codex
+% Image space: 1920x1080 pixels (fixed, no smart-resize)
+% Output format: native OpenAI function-calling (computer_use tool)
+
+% --- System Prompt (text portion) ---
+\begin{tcolorbox}[
+  title={GPT-5.3-Codex System Prompt (text)},
+  colback=green!3,
+  colframe=green!50!black,
+  fonttitle=\bfseries,
+  breakable
+]
+\begin{verbatim}
+You are a computer-use agent controlling a desktop.
+The screen coordinate space is 1920x1080 pixels. Use absolute pixel coordinates.
+You MUST call the `computer_use` function for EVERY response.
+\end{verbatim}
+\end{tcolorbox}
+
+% --- Tool schema passed via tools= parameter ---
+\begin{tcolorbox}[
+  title={GPT-5.3-Codex Tool Schema (\texttt{computer\_use})},
+  colback=green!3,
+  colframe=green!50!black,
+  fonttitle=\bfseries,
+  breakable
+]
+\begin{verbatim}
+Function name: computer_use
+Description:
+  Control the computer display using mouse and keyboard.
+  Coordinates are absolute pixel values in a 1920x1080 screen.
+
+Parameters:
+  action (string, required) -- one of:
+    "key", "type", "mouse_move", "left_click", "left_click_drag",
+    "right_click", "middle_click", "double_click", "scroll", "wait",
+    "terminate"
+
+  keys   (array of string)  -- key names to press (for action=key)
+  text   (string)           -- text to type (for action=type)
+  coordinate (array)        -- absolute [x, y] pixel coordinates for mouse
+  pixels (number)           -- scroll amount in pixels (for action=scroll)
+  time   (number)           -- duration in seconds (for action=wait)
+  status (string)           -- "success" | "failure" (for action=terminate)
+\end{verbatim}
+\end{tcolorbox}
+
+% --- Instruction prompt template (per-step user message) ---
+\begin{tcolorbox}[
+  title={GPT-5.3-Codex Per-Step User Instruction Template},
+  colback=green!3,
+  colframe=green!50!black,
+  fonttitle=\bfseries,
+  breakable
+]
+\begin{verbatim}
+Please generate the next move according to the UI screenshot,
+instruction and previous actions.
+
+Instruction: {instruction}
+
+Previous actions:
+{previous_actions_str}
+\end{verbatim}
+\end{tcolorbox}

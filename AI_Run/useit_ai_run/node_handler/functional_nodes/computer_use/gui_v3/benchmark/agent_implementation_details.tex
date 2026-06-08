@@ -1,0 +1,358 @@
+% ======================================================================
+% Supplementary Material — Agent Implementation Details
+% Target: ACM MM Submission — CutVerse Benchmark
+% ======================================================================
+
+\subsection{Agent Implementation Details}
+\label{sec:supp_agent_impl}
+
+To ensure a rigorous and reproducible evaluation of GUI agents across the CutVerse benchmark, we integrate five state-of-the-art multimodal foundation models, each instantiated as an autonomous agent with a carefully designed system prompt that governs its perception--reasoning--action loop. All agents share a unified execution pipeline: at each step, the agent receives a screenshot of the current desktop state (resized to a model-specific resolution), along with the task instruction and, where applicable, a sliding window of multi-turn interaction history. The agent then produces a structured action prediction that is parsed and executed by our centralized action engine.
+
+\paragraph{Prompt Design Rationale.}
+For four of the five agents---Claude Opus 4.6, Qwen3-VL, UITars~1.5, and EvoCUA---we adopt the prompt paradigm established by the OSWorld benchmark~\cite{xie2024osworld}, which has become the \emph{de facto} standard for desktop GUI agent evaluation. The OSWorld-style prompt defines a \texttt{computer\_use} tool schema that enumerates a canonical action vocabulary (click, type, scroll, key, drag, wait, terminate, \emph{etc.}), specifies a structured output format (either XML tool-call blocks, JSON objects, or PyAutoGUI code), and provides descriptive guidelines for coordinate usage, screenshot consultation, and cursor alignment. We preserve these conventions to ensure a fair, apples-to-apples comparison: every agent is evaluated under the same prompt contract that governs perception, reasoning, and action emission, differing only in model-specific adaptations (e.g., coordinate resolution, image preprocessing, and output parser). In contrast, the Gemini~3~Flash agent employs a distinct \emph{unified planner JSON schema} developed specifically for the CutVerse autonomous pipeline, which introduces a normalised 0--1000 coordinate space, compound multi-action arrays, and milestone-completion metadata not present in the OSWorld template.
+
+Below, we provide a comprehensive account of each agent's prompt design, coordinate convention, and output schema, enabling full reproducibility of our benchmark results.
+
+% ------------------------------------------------------------------
+\subsubsection{Claude Opus 4.6 (Anthropic)}
+\label{sec:supp_claude}
+
+We employ Claude Opus 4.6 through the native Anthropic Messages API (proprietary, closed-weight). Following the OSWorld prompt paradigm~\cite{xie2024osworld}, we define the standard \texttt{computer\_use} action vocabulary but adapt the output format to a \emph{JSON-only mode}: the system prompt explicitly instructs the model to respond with a single, valid JSON object containing structured fields for observation, chain-of-thought reasoning, action type, coordinates, and a milestone-completion flag. This design eliminates the need for fragile free-text parsing and enforces a deterministic output schema that is directly consumable by the downstream action executor.
+
+\paragraph{Coordinate Convention.}
+Screenshots are resized to a fixed $1280\times720$ pixel canvas before being sent to the model. Coordinates in the JSON response are specified in this pixel space and subsequently rescaled to the actual screen resolution via linear interpolation: $x_{\text{screen}} = \lfloor x \cdot w_{\text{screen}} / 1280 \rfloor$, $y_{\text{screen}} = \lfloor y \cdot h_{\text{screen}} / 720 \rfloor$.
+
+\paragraph{Multi-turn History.}
+Up to 10 most recent screenshots are retained in the conversation context; older turns are replaced with a textual placeholder (\texttt{[previous screenshot]}) to manage context length while preserving the full reasoning trajectory.
+
+\paragraph{System Prompt.}
+The complete system prompt is presented in Listing~\ref{lst:claude_prompt}.
+
+\begin{lstlisting}[
+  caption={Claude Opus 4.6 system prompt.},
+  label={lst:claude_prompt},
+  basicstyle=\scriptsize\ttfamily,
+  breaklines=true,
+  frame=single,
+  xleftmargin=2em,
+  framexleftmargin=1.5em,
+  numbers=left,
+  numberstyle=\tiny\color{gray}
+]
+You are a computer automation agent.  You will be shown a screenshot of a
+computer screen together with a task description.  Your job is to decide the
+single best next action to take toward completing the task.
+
+You MUST respond with ONLY a valid JSON object -- no markdown, no code fences,
+no surrounding text of any kind.
+
+JSON format:
+{
+  "Observation": "Brief description of the current screen state",
+  "Reasoning": "Step-by-step reasoning that leads to the chosen action",
+  "Action": "<action_name>",
+  "Coordinate": [x, y],
+  "Text": "text or key combination",
+  "ScrollDirection": "up|down|left|right",
+  "ScrollAmount": 3,
+  "StartCoordinate": [x, y],
+  "MilestoneCompleted": false
+}
+
+Valid actions and their required fields:
+  left_click    -- Coordinate=[x,y]
+  right_click   -- Coordinate=[x,y]
+  double_click  -- Coordinate=[x,y]
+  drag          -- StartCoordinate=[x,y], Coordinate=[x,y] (end position)
+  type          -- Text="string to type"
+  key           -- Text="key or combo"  (e.g. "enter", "ctrl+c")
+  scroll        -- Coordinate=[x,y], ScrollDirection, ScrollAmount
+  wait          -- (no extra fields needed)
+  done          -- set MilestoneCompleted=true  (ONLY when the full task is complete)
+  fail          -- task cannot be completed
+
+Coordinates are in a 1280x720 pixel space.
+Omit fields that are not needed for the chosen action.
+Respond with ONLY the JSON object.
+\end{lstlisting}
+
+% ------------------------------------------------------------------
+\subsubsection{Qwen3-VL (Alibaba)}
+\label{sec:supp_qwen3vl}
+
+We deploy the Qwen3-VL-32B-Thinking variant (32B parameters, open-weight) via a self-hosted vLLM inference endpoint. Adhering closely to the OSWorld prompt template~\cite{xie2024osworld}, the agent employs a \emph{tool-call XML} output format: the system prompt defines the canonical \texttt{computer\_use} function inside \texttt{<tools>} XML tags, including the standard environment description and action vocabulary, and the model is instructed to produce each action as a JSON object within \texttt{<tool\_call>...</tool\_call>} delimiters.
+
+\paragraph{Coordinate Convention.}
+The model supports both \emph{relative} (0--999 normalised grid) and \emph{absolute} (processed image pixel) coordinate modes. In relative mode, the system prompt advertises a $1000\times1000$ virtual resolution; coordinates are converted via $x_{\text{screen}} = \lfloor x \cdot w_{\text{screen}} / 999 \rfloor$. In absolute mode, the model outputs coordinates in the processed (smart-resized) image space, which are then rescaled to the screen resolution.
+
+\paragraph{Image Processing.}
+Screenshots are smart-resized using a factor-of-32 rounding scheme with a maximum pixel budget of $16\times16\times4\times12800$, preserving the aspect ratio while fitting within the model's vision encoder constraints.
+
+\paragraph{System Prompt.}
+The full system prompt, including the embedded tool definition and response format specification, is presented in Listing~\ref{lst:qwen3vl_prompt}.
+
+\begin{lstlisting}[
+  caption={Qwen3-VL system prompt (tool-call XML format).},
+  label={lst:qwen3vl_prompt},
+  basicstyle=\scriptsize\ttfamily,
+  breaklines=true,
+  frame=single,
+  xleftmargin=2em,
+  framexleftmargin=1.5em,
+  numbers=left,
+  numberstyle=\tiny\color{gray}
+]
+# Tools
+
+You may call one or more functions to assist with the user query.
+
+You are provided with function signatures within <tools></tools> XML tags:
+<tools>
+{"type": "function", "function": {"name": "computer_use",
+  "description": "Use a mouse and keyboard to interact with a computer, and
+    take screenshots. [...] The screen's resolution is 1000x1000. [...]",
+  "parameters": {"properties": {
+    "action": {"enum": ["key","type","mouse_move","left_click",
+      "left_click_drag","right_click","middle_click","double_click",
+      "scroll","wait","terminate"], "type": "string"},
+    "keys": {"type": "array"}, "text": {"type": "string"},
+    "coordinate": {"type": "array"}, "pixels": {"type": "number"},
+    "time": {"type": "number"},
+    "status": {"type": "string", "enum": ["success","failure"]}
+  }, "required": ["action"], "type": "object"}}}
+</tools>
+
+For each function call, return a json object with function name and arguments
+within <tool_call></tool_call> XML tags:
+<tool_call>
+{"name": <function-name>, "arguments": <args-json-object>}
+</tool_call>
+
+# Response format
+1) Action: a short imperative describing what to do in the UI.
+2) A single <tool_call>...</tool_call> block.
+
+Rules:
+- Output exactly in the order: Action, <tool_call>.
+- Be brief: one sentence for Action.
+- If finishing, use action=terminate in the tool call.
+\end{lstlisting}
+
+% ------------------------------------------------------------------
+\subsubsection{UITars 1.5 (ByteDance Seed)}
+\label{sec:supp_uitars}
+
+UITars 1.5 is a GUI-native vision-language model served via a self-hosted vLLM endpoint. Its prompt design inherits the OSWorld action vocabulary~\cite{xie2024osworld} (click, drag, scroll, type, hotkey, wait, finished) but re-expresses it through a Python-style function-call syntax that is native to the UITars model family. The agent supports two inference modes: a \emph{thinking} mode in which the model produces an explicit chain-of-thought enclosed in \texttt{<think>...</think>} tags before the action, and a \emph{non-thinking} mode that outputs the Thought--Action pair directly.
+
+\paragraph{Coordinate Convention.}
+UITars outputs coordinates in a 0--1000 normalised space via \texttt{<point>x y</point>} tokens. These are converted to relative 0--1 values by the parser and subsequently multiplied by the screen resolution to yield final pixel coordinates.
+
+\paragraph{Action Space.}
+The action vocabulary is specified through a Python-style function-call syntax (e.g., \texttt{click(point='<point>x1 y1</point>')}), which is natively understood by the UITars model family. This contrasts with the JSON- or XML-based schemas used by other agents.
+
+\paragraph{System Prompt (Thinking Mode).}
+Listing~\ref{lst:uitars_prompt} presents the system prompt used when thinking mode is enabled (\texttt{COMPUTER\_USE\_DOUBAO}).
+
+\begin{lstlisting}[
+  caption={UITars 1.5 system prompt (thinking mode).},
+  label={lst:uitars_prompt},
+  basicstyle=\scriptsize\ttfamily,
+  breaklines=true,
+  frame=single,
+  xleftmargin=2em,
+  framexleftmargin=1.5em,
+  numbers=left,
+  numberstyle=\tiny\color{gray}
+]
+You are a GUI agent. You are given a task and your action history, with
+screenshots. You need to perform the next action to complete the task.
+
+## Output Format
+You should first think about the reasoning process in the mind and then
+provide the user with the answer.
+The reasoning process is enclosed within <think> </think> tags.
+After the <think> tags, you should place the final answer, which concludes
+your summarized thought and your action.
+
+For example,
+<think>detailed reasoning content here</think>
+Thought: a small plan and finally summarize your next action in one sentence
+Action: ...
+
+## Action Space
+click(point='<point>x1 y1</point>')
+left_double(point='<point>x1 y1</point>')
+right_single(point='<point>x1 y1</point>')
+drag(start_point='<point>x1 y1</point>', end_point='<point>x2 y2</point>')
+hotkey(key='ctrl c')
+type(content='xxx')
+scroll(point='<point>x1 y1</point>', direction='down|up|right|left')
+wait()
+finished(content='xxx')
+
+## Note
+- Write a small plan and summarize your next action in one sentence in Thought.
+- If repeated actions have no effect, try a modified action.
+
+## User Instruction
+{instruction}
+\end{lstlisting}
+
+% ------------------------------------------------------------------
+\subsubsection{EvoCUA}
+\label{sec:supp_evocua}
+
+EvoCUA (32B parameters, open-weight) is a native GUI agent model served via a self-hosted vLLM endpoint. Its prompt design is grounded in the OSWorld evaluation protocol~\cite{xie2024osworld}. It supports two distinct prompt architectures: an \textbf{S1 (Chain-of-Thought)} mode that elicits structured Thought--Action--Code triples with direct PyAutoGUI code generation, and an \textbf{S2 (Tool-Call)} mode that directly inherits the OSWorld XML-based \texttt{computer\_use} tool-calling schema while extending the action vocabulary with stateful \texttt{key\_down}/\texttt{key\_up} primitives for complex keyboard interactions such as modifier-held drag operations.
+
+\paragraph{S1 Mode.}
+In S1 mode, the system prompt instructs the agent to produce three clearly delineated sections per step: (1)~a \textbf{Thought} section containing reflection on previous actions, a step-by-step progress assessment, and a next-action prediction; (2)~an \textbf{Action} section providing a concise natural-language description of the intended operation; and (3)~a \textbf{Code} section containing either executable PyAutoGUI code or a special \texttt{computer.terminate}/\texttt{computer.wait} function call. This design allows the agent to produce directly executable code while maintaining an interpretable reasoning trace.
+
+\paragraph{S2 Mode.}
+In S2 mode, the prompt structure is aligned with the tool-call XML paradigm: a \texttt{computer\_use} function is defined within \texttt{<tools>} tags, and the model responds with an \texttt{Action:} line followed by a \texttt{<tool\_call>} block. The S2 action vocabulary extends the standard set with \texttt{key\_down} and \texttt{key\_up} actions, enabling stateful keyboard holds that are critical for professional editing workflows (e.g., holding Shift while dragging to constrain proportions).
+
+\paragraph{Coordinate Convention.}
+Both modes default to a $1000\times1000$ relative coordinate grid (configurable to absolute mode). Screenshots are smart-resized with a factor-of-32 scheme consistent with the vision encoder requirements.
+
+\paragraph{System Prompt (S1 Mode).}
+The S1 system prompt is presented in Listing~\ref{lst:evocua_s1_prompt}.
+
+\begin{lstlisting}[
+  caption={EvoCUA S1 system prompt (Chain-of-Thought mode).},
+  label={lst:evocua_s1_prompt},
+  basicstyle=\scriptsize\ttfamily,
+  breaklines=true,
+  frame=single,
+  xleftmargin=2em,
+  framexleftmargin=1.5em,
+  numbers=left,
+  numberstyle=\tiny\color{gray}
+]
+You are a GUI agent. You are given a task, a screenshot of the screen and your
+previous interactions with the computer. You need to perform a series of
+actions to complete the task. [...]
+
+For each step, provide your response in this format:
+# Step: {step number}
+## Thought:
+{thought}
+## Action:
+{action}
+## Code:
+{code}
+
+For the Thought section, you should include:
+- Reflection on the task when there is previous action
+- Step by Step Progress Assessment
+- Next Action Prediction
+- For Text Input Actions: current cursor position, consolidated keypresses
+
+For the Action section: clear, concise, and actionable instructions in one
+sentence. Describe target explicitly without using coordinates.
+
+For the Code section: PyAutoGUI code or one of:
+- computer.wait(): Wait for 20 seconds
+- computer.terminate(status="success"|"failure")
+\end{lstlisting}
+
+\paragraph{System Prompt (S2 Mode).}
+The S2 system prompt follows the same tool-call XML structure as Qwen3-VL (Listing~\ref{lst:qwen3vl_prompt}), with the addition of \texttt{key\_down}, \texttt{key\_up}, and \texttt{triple\_click} to the action enum. We omit the full listing for brevity.
+
+% ------------------------------------------------------------------
+\subsubsection{Gemini 3 Flash (Google)}
+\label{sec:supp_gemini}
+
+In contrast to the four agents described above, Gemini 3 Flash (proprietary, closed-weight; accessed via the Google API) does \emph{not} follow the OSWorld prompt template. Instead, it employs the \emph{unified planner JSON schema} developed specifically for the CutVerse autonomous pipeline. This schema outputs a structured JSON object that includes observation, reasoning, a milestone-completion flag, and an \texttt{actions} array supporting compound multi-action steps---capabilities that go beyond the single-action-per-turn paradigm of the OSWorld template.
+
+\paragraph{Coordinate Convention.}
+The model operates in a 0--1000 normalised coordinate space where $(0, 0)$ denotes the top-left corner and $(1000, 1000)$ the bottom-right. Screenshots are resized so that the longest side does not exceed 1280 pixels (preserving aspect ratio). The normalised coordinates are converted to screen pixels by the framework's \texttt{convert\_action\_coords\_to\_screen()} utility.
+
+\paragraph{Multi-turn History.}
+The agent maintains a sliding window of up to 5 screenshots in the conversation context. For turns within the image window, both the screenshot and a brief task reminder are included; for older turns, only a textual placeholder is retained.
+
+\paragraph{System Prompt.}
+The system prompt defines the full action vocabulary (mouse clicks, press/release, drag, scroll, keyboard, and system actions) and specifies the JSON output schema. The complete prompt is presented in Listing~\ref{lst:gemini_prompt}.
+
+\begin{lstlisting}[
+  caption={Gemini 3 Flash system prompt.},
+  label={lst:gemini_prompt},
+  basicstyle=\scriptsize\ttfamily,
+  breaklines=true,
+  frame=single,
+  xleftmargin=2em,
+  framexleftmargin=1.5em,
+  numbers=left,
+  numberstyle=\tiny\color{gray}
+]
+You are an autonomous GUI automation agent for computer-use tasks on a
+{os_name} device. You are operating in AUTONOMOUS MODE - you must plan and
+act independently.
+
+You must perform TWO tasks in ONE response:
+1. Plan: Analyze the screenshot and decide what action to take next
+2. Act: Generate the precise action(s) with exact coordinates/parameters
+
+## Coordinate System
+Output coordinates in normalized 0-1000 range:
+- (0, 0) = top-left corner
+- (1000, 1000) = bottom-right corner
+
+## Action Types
+### Mouse - Click: click, right_click, middle_click, double_click
+### Mouse - Press/Release: mouse_down, mouse_up
+### Mouse - Move/Drag/Scroll: move, drag, scroll
+### Keyboard: type, key, hotkey, key_down, key_up
+### System: wait, stop
+
+## Output Format (JSON)
+{
+    "Observation": str,
+    "Reasoning": str,
+    "Action": str | null,
+    "MilestoneCompleted": bool,
+    "actions": [
+        {
+            "action_type": str,
+            "x": int | null,       // 0-1000 normalized
+            "y": int | null,       // 0-1000 normalized
+            "text": str | null,
+            "key": str | null,
+            "keys": [str] | null,
+            "scroll_x": int | null,
+            "scroll_y": int | null,
+            "end_x": int | null,
+            "end_y": int | null
+        }
+    ]
+}
+
+## CRITICAL RULES
+1. MilestoneCompleted=true AND actions=[{"action_type":"stop"}]: Goal achieved
+2. MilestoneCompleted=false AND actions=[action]: Action needed
+3. Consider history to avoid repeating failed attempts
+4. Always output actions as an array
+\end{lstlisting}
+
+% ------------------------------------------------------------------
+\subsubsection{Summary of Agent Configurations}
+\label{sec:supp_agent_summary}
+
+Table~\ref{tab:agent_config} summarises the key configuration parameters across all five agents.
+
+\begin{table*}[htbp]
+\centering
+\caption{Summary of agent configurations in the CutVerse benchmark.}
+\label{tab:agent_config}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l c c c c c c c c}
+\toprule
+\textbf{Agent} & \textbf{Size} & \textbf{Backend} & \textbf{Prompt} & \textbf{Image Size} & \textbf{Coord.} & \textbf{Output} & \textbf{History} & \textbf{Think} \\
+\midrule
+Claude Opus 4.6  & Closed & API     & OSWorld  & $1280\times720$           & Abs.\ (px)          & JSON           & 10 imgs  & --          \\
+Qwen3-VL-32B-T   & 32B    & vLLM    & OSWorld  & Smart-resize              & Rel.\ (0--999)      & XML Tool Call  & 4 turns  & \checkmark  \\
+UITars 1.5       & --     & vLLM    & OSWorld  & $1920\times1080$          & Norm.\ (0--1000)    & Python-style   & 5 imgs   & \checkmark  \\
+EvoCUA           & 32B    & vLLM    & OSWorld  & Smart-resize              & Rel.\ (0--999)      & CoT+Code / XML & 4 turns  & --          \\
+Gemini 3 Flash   & Closed & API     & CutVerse & $\leq$1280 (long side)    & Norm.\ (0--1000)    & JSON           & 5 imgs   & Optional    \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
